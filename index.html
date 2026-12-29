@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulasi Biaya Pengujian · BBPOM Jayapura</title>
+<style>
+:root{
+  --ink:#10231f;--muted:#5b6d67;--teal:#0d4f47;--teal-2:#17796b;--bg:#e9ede6;--card:#fbfcf9;
+  --line:#c9d2c8;--soft:#eef3ec;--tag:#ffc531;--danger:#a82f17;
+  --display:"Bahnschrift","DIN Alternate","Roboto Condensed","Arial Narrow",sans-serif;
+  --body:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+  --mono:"Cascadia Mono","Consolas",ui-monospace,monospace;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{font:14px/1.45 var(--body);color:var(--ink);background:var(--bg)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--tag);outline-offset:1px}
+h1,h2{font-family:var(--display);font-weight:600;margin:0;letter-spacing:.01em}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+.btn{border:1px solid var(--teal);background:transparent;color:var(--teal);padding:7px 14px;border-radius:3px;font-weight:600}
+.btn:hover{background:var(--soft)}
+.btn.solid{background:var(--teal);color:#fff}
+.btn.solid:hover{background:var(--teal-2)}
+.btn.sm{padding:3px 9px;font-size:12px}
+.btn.danger{border-color:var(--danger);color:var(--danger)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+body.busy{cursor:progress}
+body.busy [data-busy]{pointer-events:none;opacity:.5}
+input[type=text],input[type=number],input[type=search],input[type=email],select,textarea{width:100%;background:#fff;border:1px solid var(--line);border-radius:3px;padding:7px 9px}
+label.f{display:block;font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.07em}
+label.f>*:not(datalist){display:block;margin-top:4px;text-transform:none;letter-spacing:0;font-weight:400;font-size:14px;color:var(--ink)}
+.badge{display:inline-block;font-size:11px;font-weight:700;padding:1px 7px;border-radius:2px;background:var(--tag);color:var(--ink)}
+.badge.warn{background:#f8d9d1;color:var(--danger)}
+
+header{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;padding:10px 20px;background:var(--teal);color:#f2f7f3;border-bottom:4px solid var(--tag)}
+header h1{font-size:21px}
+header small{display:block;opacity:.75;font-size:12px}
+header nav{display:flex;flex-wrap:wrap;gap:4px;flex:1}
+header nav button{background:none;border:0;color:#cfe0da;padding:6px 12px;border-radius:3px;font-weight:600}
+header nav button.on{background:#f2f7f3;color:var(--teal)}
+header .who{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+header .btn{border-color:#9fbdb4;color:#fff}
+header .btn:hover{background:var(--teal-2)}
+.banner{padding:8px 20px;background:#fff6d8;border-bottom:1px solid #e0c56a;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+main{display:grid;gap:16px;padding:16px 20px;align-items:start;grid-template-columns:280px minmax(0,1fr) 340px}
+main.two{grid-template-columns:280px minmax(0,1fr)}
+main.one{grid-template-columns:minmax(0,1000px)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:3px}
+
+.catalog{position:sticky;top:12px;display:flex;flex-direction:column;max-height:calc(100vh - 24px)}
+.catalog .tools{padding:10px;display:grid;gap:8px;border-bottom:1px solid var(--line)}
+.list{overflow:auto;min-height:120px}
+.cat{font:600 12px var(--display);text-transform:uppercase;letter-spacing:.12em;color:var(--teal);padding:12px 12px 4px}
+.item{display:block;width:100%;text-align:left;border:0;border-left:4px solid transparent;background:none;padding:7px 12px}
+.item:hover{background:var(--soft)}
+.item.on{background:var(--soft);border-left-color:var(--tag);font-weight:700}
+.item small{display:block;color:var(--muted);font-weight:400;font-size:12px}
+
+.head{padding:18px 20px;border-bottom:1px solid var(--line)}
+.head h2{font-size:30px;line-height:1.1}
+.req{display:flex;gap:10px;margin-top:12px;background:#fff6d8;border:1px dashed #c99a12;padding:9px 12px;border-radius:3px;white-space:pre-line}
+.req b{white-space:nowrap}
+.param{border-bottom:1px solid var(--line)}
+.param>label{display:grid;grid-template-columns:20px 1fr auto;gap:12px;padding:12px 20px;cursor:pointer;align-items:start}
+.param input{width:17px;height:17px;accent-color:var(--teal);margin:2px 0 0}
+.param.off{color:var(--muted);background:repeating-linear-gradient(135deg,transparent 0 9px,#eef1ec 9px 10px)}
+.ket{font-size:12px;color:var(--muted)}
+.methods{display:block;margin:4px 0 0;font-size:12.5px;color:var(--muted)}
+.methods>span{display:flex;justify-content:space-between;gap:16px;padding:2px 0;border-top:1px dotted var(--line)}
+.addbar{position:sticky;bottom:0;display:flex;flex-wrap:wrap;gap:14px;align-items:end;justify-content:space-between;padding:14px 20px;background:var(--ink);color:#fff}
+.addbar .big{font-size:24px;color:var(--tag)}
+.addbar input[type=number]{width:90px;color:var(--ink)}
+.addbar .btn{background:var(--tag);border-color:var(--tag);color:var(--ink)}
+
+.slip{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:hidden auto;background:#fff;border:1px solid var(--line);
+  -webkit-mask:radial-gradient(circle at 8px 0,transparent 6px,#000 6.5px) -8px 0/22px 100%}
+.slip .top{background:var(--tag);padding:18px 16px 10px}
+.slip h2{font-size:20px}
+.line{padding:10px 16px;border-bottom:1px dashed var(--line)}
+.line .r{display:flex;justify-content:space-between;gap:10px}
+.line details{font-size:12px;color:var(--muted)}
+.line .ctl{display:flex;gap:8px;align-items:center;margin-top:6px}
+.line .ctl input[type=number]{width:70px;padding:3px 6px}
+.total{padding:14px 16px;border-top:3px double var(--ink);display:flex;justify-content:space-between;align-items:baseline}
+.total .num{font-size:22px;font-weight:700}
+.pad{padding:14px 16px}
+.empty{padding:28px 16px;color:var(--muted);text-align:center}
+
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:16px 20px}
+.grid2 .wide{grid-column:1/-1}
+.pbox{margin:0 20px 14px;border:1px solid var(--line);border-left:5px solid var(--teal);border-radius:3px;padding:12px;background:#fff}
+.pbox .ph{display:grid;grid-template-columns:1fr 1.4fr auto;gap:8px;align-items:end}
+table{width:100%;border-collapse:collapse}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);text-align:left;padding:8px 6px 4px}
+td{padding:4px 6px;border-top:1px solid var(--line);vertical-align:middle}
+td.q{width:80px}td.h{width:140px}td.s{width:130px;text-align:right}td.x{width:44px;text-align:right}
+.log td{vertical-align:top;font-size:13px}
+.log td:last-child{white-space:pre-line;overflow-wrap:anywhere}
+.scroll{overflow-x:auto}
+.savebar{position:sticky;bottom:0;display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;padding:12px 20px;background:var(--card);border-top:3px solid var(--ink)}
+input.missing{border-color:var(--danger);background:#fdeeea}
+
+dialog{border:2px solid var(--ink);border-radius:4px;padding:20px;width:min(360px,92vw)}
+dialog::backdrop{background:#10231f99}
+.actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+#toast{position:fixed;left:50%;top:14px;z-index:9;width:max-content;max-width:90vw;transform:translateX(-50%);background:var(--ink);color:#fff;padding:9px 18px;border-radius:3px;border-left:5px solid var(--tag);opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.show{opacity:1}
+.printonly{display:none}
+
+@media(max-width:1150px){main{grid-template-columns:250px minmax(0,1fr)}.slip{grid-column:1/-1;position:static;max-height:none}}
+@media(max-width:760px){
+  main,main.two,main.one{grid-template-columns:minmax(0,1fr);padding:10px}
+  .catalog{position:static;max-height:340px}
+  .grid2,.pbox .ph{grid-template-columns:1fr}
+  td.s{display:none}td.q{width:60px}td.h{width:105px}
+  .log{min-width:560px}
+}
+@media print{
+  body{background:#fff}
+  header,.banner,.catalog,.detail,.line .ctl,.line details,.noprint,#toast{display:none!important}
+  main{display:block;padding:0}
+  .slip{position:static;max-height:none;overflow:visible;border:0;-webkit-mask:none}
+  .slip .top{background:none;border-bottom:2px solid #000;padding:0 16px 8px}
+  .printonly{display:block}
+}
+</style>
+</head>
+<body>
+<header id="header"></header>
+<div id="banner"></div>
+<main id="main"></main>
+
+<datalist id="methods"></datalist>
+<dialog id="dlg"><p id="dlgmsg"></p><form method="dialog" class="actions"><button class="btn" value="no">Batal</button><button class="btn solid" value="yes">Ya, lanjutkan</button></form></dialog>
+<dialog id="masuk"></dialog>
+<div id="toast" role="status"></div>
+
+<script>
+/* ===== ISI DUA BARIS INI SAAT PEMASANGAN (lihat google_apps_script/SETUP.md) ===== */
+const API_URL = "https://script.google.com/macros/s/AKfycbxeFlBy-hbyfSfnQG0Ra7_OgG5nLB-zf4wluhNMswRhQcon_NTjmcCgk8FLFIYKMZFN3g/exec";   // URL Web App Apps Script, berakhiran /exec
+const CLIENT_ID = "254776071269-65aj1dcss5gir5nvo2pid8hijg42ro2s.apps.googleusercontent.com"; // OAuth Client ID, berakhiran .apps.googleusercontent.com
+/* ================================================================================ */
+
+/* Data awal dari daftar tarif 2026. Dipakai untuk mode contoh dan pengisian pertama Sheet. */
+const SEED = [{"id": "s4", "nama": "Ganja", "kategori": "Narkotika", "catatan": "", "syarat": "0,5 gram", "params": [{"id": "p1", "nama": "Organoleptik", "ket": "", "metode": [{"metode": "Organoleptik", "qty": 1, "harga": 31257}]}, {"id": "p2", "nama": "Mikroskopik", "ket": "", "metode": [{"metode": "Mikroskopik", "qty": 1, "harga": 31257}]}, {"id": "p3", "nama": "Reaksi warna", "ket": "", "metode": [{"metode": "Reaksi warna", "qty": 1, "harga": 90190}]}, {"id": "p4", "nama": "Kromatografi Lapis Tipis", "ket": "", "metode": [{"metode": "Kromatografi Lapis Tipis", "qty": 1, "harga": 389738}]}]}, {"id": "s9", "nama": "Shabu", "kategori": "Narkotika", "catatan": "", "syarat": "0,2 gram", "params": [{"id": "p5", "nama": "Organoleptik", "ket": "", "metode": [{"metode": "Organoleptik", "qty": 1, "harga": 31257}]}, {"id": "p6", "nama": "Reaksi warna", "ket": "", "metode": [{"metode": "Reaksi warna", "qty": 1, "harga": 90190}]}, {"id": "p7", "nama": "Kromatografi Lapis Tipis", "ket": "", "metode": [{"metode": "Kromatografi Lapis Tipis", "qty": 1, "harga": 389738}]}, {"id": "p8", "nama": "Spektrofotometri UV-Vis/Infra merah", "ket": "", "metode": [{"metode": "Spektrofotometri UV-Vis/Infra merah", "qty": 1, "harga": 731992}]}]}, {"id": "s14", "nama": "Obat", "kategori": "Obat & obat tradisional", "catatan": "", "syarat": "10 butir", "params": [{"id": "p9", "nama": "Organoleptik", "ket": "", "metode": [{"metode": "Organoleptik", "qty": 1, "harga": 31257}]}, {"id": "p10", "nama": "Identifikasi obat", "ket": "Salah satu dari: Trihexy, Dextrometorphan, Tramadol", "metode": [{"metode": "KCKT/ULPC/Kromatografi Ion (1-3 senyawa)", "qty": 1, "harga": 851297}]}]}, {"id": "s17", "nama": "Miras Keruh", "kategori": "Minuman beralkohol", "catatan": "", "syarat": "1 botol @ 600 ml", "params": [{"id": "p11", "nama": "Organoleptik", "ket": "", "metode": [{"metode": "Organoleptik", "qty": 1, "harga": 31257}]}, {"id": "p12", "nama": "Ethanol & Methanol", "ket": "", "metode": [{"metode": "Kromatografi gas (1-3 senyawa)", "qty": 1, "harga": 853814}, {"metode": "Destilasi", "qty": 1, "harga": 231883}]}]}, {"id": "s21", "nama": "Miras Jernih", "kategori": "Minuman beralkohol", "catatan": "", "syarat": "1 botol @ 600 ml", "params": [{"id": "p13", "nama": "Organoleptik", "ket": "", "metode": [{"metode": "Organoleptik", "qty": 1, "harga": 31257}]}, {"id": "p14", "nama": "Ethanol & Methanol", "ket": "", "metode": [{"metode": "Kromatografi gas (1-3 senyawa)", "qty": 1, "harga": 853814}]}]}, {"id": "s24", "nama": "AMIU", "kategori": "Air", "catatan": "", "syarat": "8 botol @ 600 ml", "params": [{"id": "p15", "nama": "Organoleptik", "ket": "", "metode": [{"metode": "Organoleptik", "qty": 1, "harga": 31257}]}, {"id": "p16", "nama": "uji pH dengan pH meter", "ket": "", "metode": [{"metode": "uji pH dengan pH meter", "qty": 1, "harga": 113278}]}, {"id": "p17", "nama": "Logam berat (Pb, As)", "ket": "", "metode": [{"metode": "Reaksi hidrolisis dengan enzimatik/asam/basa", "qty": 1, "harga": 170691}, {"metode": "Uji Inductively Coupled Plasma - Optical Emission Spectrometry (ICPOES) / Inductively Coupled Plasma Mass Spectrometry (ICP-MS) (1-3 elemen)", "qty": 1, "harga": 1776900}]}, {"id": "p18", "nama": "Angka Coliform Pangan", "ket": "", "metode": [{"metode": "Uji cemaran mikroba metode kuantitatif/semi kuantitatif produk pangan (1-3x pengujian)", "qty": 1, "harga": 669480}]}, {"id": "p19", "nama": "E-Coli Pangan", "ket": "", "metode": [{"metode": "Uji cemaran mikroba metode kuantitatif/semi kuantitatif produk pangan (1-3x pengujian)", "qty": 1, "harga": 669480}]}]}, {"id": "s31", "nama": "Air Baku", "kategori": "Air", "catatan": "Kimia hanya 3 senyawa", "syarat": "8 botol @ 600 ml", "params": [{"id": "p20", "nama": "Organoleptik", "ket": "", "metode": [{"metode": "Organoleptik", "qty": 1, "harga": 31257}]}, {"id": "p21", "nama": "Logam berat (3 senyawa)", "ket": "Pilih tiga dari: Pb, Cd, Hg, As", "metode": [{"metode": "Uji Inductively Coupled Plasma - Optical Emission Spectrometry (ICPOES) / Inductively Coupled Plasma Mass Spectrometry (ICP-MS) (1-3 elemen)", "qty": 1, "harga": 1776900}, {"metode": "Spektrofotometri UV-Vis/Infra merah", "qty": 1, "harga": 731992}]}, {"id": "p22", "nama": "Angka Coliform Pangan", "ket": "", "metode": [{"metode": "Uji cemaran mikroba metode kuantitatif/semi kuantitatif produk pangan (1-3x pengujian)", "qty": 1, "harga": 669480}]}, {"id": "p23", "nama": "E-Coli Pangan", "ket": "", "metode": [{"metode": "Uji cemaran mikroba metode kuantitatif/semi kuantitatif produk pangan (1-3x pengujian)", "qty": 1, "harga": 669480}]}]}, {"id": "s37", "nama": "Air Baku", "kategori": "Air", "catatan": "Seluruh senyawa kimia diuji", "syarat": "8 botol @ 600 ml", "params": [{"id": "p24", "nama": "Organoleptik", "ket": "", "metode": [{"metode": "Organoleptik", "qty": 1, "harga": 31257}]}, {"id": "p25", "nama": "Logam berat", "ket": "Pb, Cd, Hg, As", "metode": [{"metode": "Uji Inductively Coupled Plasma - Optical Emission Spectrometry (ICPOES) / Inductively Coupled Plasma Mass Spectrometry (ICP-MS) (4 senyawa/elemen atau lebih)", "qty": 1, "harga": 2217219}, {"metode": "Spektrofotometri UV-Vis/Infra merah", "qty": 1, "harga": 731992}]}, {"id": "p26", "nama": "Angka Coliform Pangan", "ket": "", "metode": [{"metode": "Uji cemaran mikroba metode kuantitatif/semi kuantitatif produk pangan (1-3x pengujian)", "qty": 1, "harga": 669480}]}, {"id": "p27", "nama": "E-Coli Pangan", "ket": "", "metode": [{"metode": "Uji cemaran mikroba metode kuantitatif/semi kuantitatif produk pangan (1-3x pengujian)", "qty": 1, "harga": 669480}]}]}, {"id": "s43", "nama": "AMDK / Air Jadi", "kategori": "Air", "catatan": "Kimia hanya 3 senyawa", "syarat": "8 botol @ 600 ml", "params": [{"id": "p28", "nama": "Organoleptik", "ket": "", "metode": [{"metode": "Organoleptik", "qty": 1, "harga": 31257}]}, {"id": "p29", "nama": "Logam berat (3 senyawa)", "ket": "Pilih tiga dari: Pb, Cd, Hg, As", "metode": [{"metode": "Uji Inductively Coupled Plasma - Optical Emission Spectrometry (ICPOES) / Inductively Coupled Plasma Mass Spectrometry (ICP-MS) (1-3 elemen)", "qty": 1, "harga": 1776900}, {"metode": "Spektrofotometri UV-Vis/Infra merah", "qty": 1, "harga": 731992}]}, {"id": "p30", "nama": "Angka Coliform Pangan", "ket": "", "metode": [{"metode": "Uji cemaran mikroba metode kuantitatif/semi kuantitatif produk pangan (4x pengujian atau lebih)", "qty": 1, "harga": 1154627}]}, {"id": "p31", "nama": "ALT Pangan", "ket": "", "metode": [{"metode": "Uji cemaran mikroba metode kuantitatif/semi kuantitatif produk pangan (4x pengujian atau lebih)", "qty": 1, "harga": 1154627}]}, {"id": "p32", "nama": "Pseudomonas Aeruginosa", "ket": "", "metode": [{"metode": "Uji cemaran mikroba metode kuantitatif/semi kuantitatif produk pangan (4x pengujian atau lebih)", "qty": 1, "harga": 1154627}]}]}, {"id": "s50", "nama": "AMDK / Air Jadi", "kategori": "Air", "catatan": "Seluruh senyawa kimia diuji", "syarat": "8 botol @ 600 ml", "params": [{"id": "p33", "nama": "Organoleptik", "ket": "", "metode": [{"metode": "Organoleptik", "qty": 1, "harga": 31257}]}, {"id": "p34", "nama": "Logam berat", "ket": "Pb, Cd, Hg, As", "metode": [{"metode": "Uji Inductively Coupled Plasma - Optical Emission Spectrometry (ICPOES) / Inductively Coupled Plasma Mass Spectrometry (ICP-MS) (4 senyawa/elemen atau lebih)", "qty": 1, "harga": 2217219}, {"metode": "Spektrofotometri UV-Vis/Infra merah", "qty": 1, "harga": 731992}]}, {"id": "p35", "nama": "Angka Coliform Pangan", "ket": "", "metode": [{"metode": "Uji cemaran mikroba metode kuantitatif/semi kuantitatif produk pangan (4x pengujian atau lebih)", "qty": 1, "harga": 1154627}]}, {"id": "p36", "nama": "ALT Pangan", "ket": "", "metode": [{"metode": "Uji cemaran mikroba metode kuantitatif/semi kuantitatif produk pangan (4x pengujian atau lebih)", "qty": 1, "harga": 1154627}]}, {"id": "p37", "nama": "Pseudomonas Aeruginosa", "ket": "", "metode": [{"metode": "Uji cemaran mikroba metode kuantitatif/semi kuantitatif produk pangan (4x pengujian atau lebih)", "qty": 1, "harga": 1154627}]}]}, {"id": "s57", "nama": "Kadar Lemak", "kategori": "Parameter pangan", "catatan": "", "syarat": "4 bungkus @100 gram", "params": [{"id": "p38", "nama": "Organoleptik", "ket": "", "metode": [{"metode": "Organoleptik", "qty": 1, "harga": 31257}]}, {"id": "p39", "nama": "Kadar Lemak", "ket": "", "metode": [{"metode": "Ekstraksi cair-cair/Ekstraksi padat cair", "qty": 1, "harga": 392015}, {"metode": "Gravimetri", "qty": 1, "harga": 164944}]}]}, {"id": "s61", "nama": "Karbohidrat", "kategori": "Parameter pangan", "catatan": "", "syarat": "4 bungkus @100 gram", "params": [{"id": "p40", "nama": "Organoleptik", "ket": "", "metode": [{"metode": "Organoleptik", "qty": 1, "harga": 31257}]}, {"id": "p41", "nama": "Karbohidrat", "ket": "", "metode": [{"metode": "Titrimetri", "qty": 1, "harga": 301265}, {"metode": "Reaksi hidrolisis dengan enzimatik/asam/basa", "qty": 1, "harga": 170691}]}]}, {"id": "s65", "nama": "Nitrit", "kategori": "Parameter pangan", "catatan": "", "syarat": "4 botol @ 600 ml", "params": [{"id": "p42", "nama": "Organoleptik", "ket": "", "metode": [{"metode": "Organoleptik", "qty": 1, "harga": 31257}]}, {"id": "p43", "nama": "Nitrit", "ket": "", "metode": [{"metode": "Spektrofotometri UV-Vis/Infra merah", "qty": 1, "harga": 731992}]}]}, {"id": "s68", "nama": "Mineral / Fe Zat Besi", "kategori": "Parameter pangan", "catatan": "", "syarat": "4 bungkus @100 gram", "params": [{"id": "p44", "nama": "Organoleptik", "ket": "", "metode": [{"metode": "Organoleptik", "qty": 1, "harga": 31257}]}, {"id": "p45", "nama": "Mineral / Fe Zat Besi", "ket": "", "metode": [{"metode": "Destruksi basah dengan microwave", "qty": 1, "harga": 249806}, {"metode": "Uji Inductively Coupled Plasma - Optical Emission Spectrometry (ICPOES) / Inductively Coupled Plasma Mass Spectrometry (ICP-MS) (1-3 elemen)", "qty": 1, "harga": 1776900}]}]}, {"id": "s72", "nama": "Zinc", "kategori": "Parameter pangan", "catatan": "", "syarat": "4 bungkus @100 gram", "params": [{"id": "p46", "nama": "Organoleptik", "ket": "", "metode": [{"metode": "Organoleptik", "qty": 1, "harga": 31257}]}, {"id": "p47", "nama": "Zinc", "ket": "", "metode": [{"metode": "Destruksi basah dengan microwave", "qty": 1, "harga": 249806}, {"metode": "Uji Inductively Coupled Plasma - Optical Emission Spectrometry (ICPOES) / Inductively Coupled Plasma Mass Spectrometry (ICP-MS) (1-3 elemen)", "qty": 1, "harga": 1776900}]}]}, {"id": "s76", "nama": "Timbal / Pb", "kategori": "Parameter pangan", "catatan": "", "syarat": "4 bungkus @100 gram", "params": [{"id": "p48", "nama": "Organoleptik", "ket": "", "metode": [{"metode": "Organoleptik", "qty": 1, "harga": 31257}]}, {"id": "p49", "nama": "Timbal / Pb", "ket": "", "metode": [{"metode": "Destruksi basah dengan microwave", "qty": 1, "harga": 249806}, {"metode": "Uji Inductively Coupled Plasma - Optical Emission Spectrometry (ICPOES) / Inductively Coupled Plasma Mass Spectrometry (ICP-MS) (1-3 elemen)", "qty": 1, "harga": 1776900}]}]}, {"id": "s80", "nama": "Arsen / As", "kategori": "Parameter pangan", "catatan": "", "syarat": "4 bungkus @100 gram", "params": [{"id": "p50", "nama": "Organoleptik", "ket": "", "metode": [{"metode": "Organoleptik", "qty": 1, "harga": 31257}]}, {"id": "p51", "nama": "Arsen / As", "ket": "", "metode": [{"metode": "Destruksi basah dengan microwave", "qty": 1, "harga": 249806}, {"metode": "Uji Inductively Coupled Plasma - Optical Emission Spectrometry (ICPOES) / Inductively Coupled Plasma Mass Spectrometry (ICP-MS) (1-3 elemen)", "qty": 1, "harga": 1776900}]}]}, {"id": "s84", "nama": "Boraks", "kategori": "Parameter pangan", "catatan": "", "syarat": "4 bungkus @100 gram", "params": [{"id": "p52", "nama": "Organoleptik", "ket": "", "metode": [{"metode": "Organoleptik", "qty": 1, "harga": 31257}]}, {"id": "p53", "nama": "Boraks", "ket": "", "metode": [{"metode": "Destruksi kering (kadar abu/sisa pemijaran)", "qty": 1, "harga": 191319}, {"metode": "Spektrofotometri UV-Vis/Infra merah", "qty": 1, "harga": 731992}]}]}, {"id": "s88", "nama": "PK", "kategori": "Parameter pangan", "catatan": "Maksimal 3 senyawa", "syarat": "4 bungkus @100 gram", "params": [{"id": "p54", "nama": "Organoleptik", "ket": "", "metode": [{"metode": "Organoleptik", "qty": 1, "harga": 31257}]}, {"id": "p55", "nama": "Bahan tambahan pangan", "ket": "Maksimal 3 dipilih: Benzoat, Sorbat, Sakarin, Pewarna, Siklamat, Pemanis", "metode": [{"metode": "KCKT/UPLC/Kromatografi Ion (1-3 senyawa)", "qty": 1, "harga": 851297}]}]}, {"id": "s91", "nama": "PK", "kategori": "Parameter pangan", "catatan": "4 senyawa atau lebih", "syarat": "4 bungkus @100 gram", "params": [{"id": "p56", "nama": "Organoleptik", "ket": "", "metode": [{"metode": "Organoleptik", "qty": 1, "harga": 31257}]}, {"id": "p57", "nama": "Bahan tambahan pangan", "ket": "Bisa pilih semua: Benzoat, Sorbat, Sakarin, Pewarna, Siklamat, Pemanis", "metode": [{"metode": "KCKT/UPLC/Kromatografi Ion (4 senyawa atau lebih)", "qty": 1, "harga": 901297}]}]}, {"id": "s94", "nama": "Formalin", "kategori": "Parameter pangan", "catatan": "", "syarat": "4 bungkus @100 gram", "params": [{"id": "p58", "nama": "Organoleptik", "ket": "", "metode": [{"metode": "Organoleptik", "qty": 1, "harga": 31257}]}, {"id": "p59", "nama": "Formalin", "ket": "", "metode": [{"metode": "Spektrofotometri UV-Vis/Infra merah", "qty": 1, "harga": 731992}, {"metode": "Destilasi", "qty": 1, "harga": 231883}]}]}, {"id": "s98", "nama": "Kadar Air", "kategori": "Parameter pangan", "catatan": "", "syarat": "4 bungkus @100 gram", "params": [{"id": "p60", "nama": "Organoleptik", "ket": "", "metode": [{"metode": "Organoleptik", "qty": 1, "harga": 31257}]}, {"id": "p61", "nama": "Kadar Air", "ket": "", "metode": [{"metode": "Gravimetri", "qty": 1, "harga": 164944}]}]}, {"id": "s101", "nama": "Kadar Abu", "kategori": "Parameter pangan", "catatan": "", "syarat": "4 bungkus @100 gram", "params": [{"id": "p62", "nama": "Organoleptik", "ket": "", "metode": [{"metode": "Organoleptik", "qty": 1, "harga": 31257}]}, {"id": "p63", "nama": "Kadar Abu", "ket": "", "metode": [{"metode": "Destruksi kering (kadar abu/sisa pemijaran)", "qty": 1, "harga": 191319}, {"metode": "Gravimetri", "qty": 1, "harga": 164944}]}]}, {"id": "s105", "nama": "Protein", "kategori": "Parameter pangan", "catatan": "", "syarat": "4 bungkus @100 gram", "params": [{"id": "p64", "nama": "Organoleptik", "ket": "", "metode": [{"metode": "Organoleptik", "qty": 1, "harga": 31257}]}, {"id": "p65", "nama": "Protein", "ket": "", "metode": [{"metode": "Destruksi basah dengan microwave", "qty": 1, "harga": 249806}, {"metode": "Destilasi", "qty": 1, "harga": 231883}, {"metode": "Titrimetri, kecuali argentometri", "qty": 1, "harga": 301265}]}]}, {"id": "s110", "nama": "Kadmium / Cd", "kategori": "Parameter pangan", "catatan": "", "syarat": "4 bungkus @100 gram", "params": [{"id": "p66", "nama": "Organoleptik", "ket": "", "metode": [{"metode": "Organoleptik", "qty": 1, "harga": 31257}]}, {"id": "p67", "nama": "Kadmium / Cd", "ket": "", "metode": [{"metode": "Destruksi basah dengan microwave", "qty": 1, "harga": 249806}, {"metode": "Uji Inductively Coupled Plasma - Optical Emission Spectrometry (ICPOES) / Inductively Coupled Plasma Mass Spectrometry (ICP-MS) (1-3 elemen)", "qty": 1, "harga": 1776900}]}]}, {"id": "s114", "nama": "Merkuri / Hg", "kategori": "Parameter pangan", "catatan": "", "syarat": "4 bungkus @100 gram", "params": [{"id": "p68", "nama": "Organoleptik", "ket": "", "metode": [{"metode": "Organoleptik", "qty": 1, "harga": 31257}]}, {"id": "p69", "nama": "Merkuri / Hg", "ket": "", "metode": [{"metode": "Destruksi basah dengan microwave", "qty": 1, "harga": 249806}, {"metode": "Uji Inductively Coupled Plasma - Optical Emission Spectrometry (ICPOES) / Inductively Coupled Plasma Mass Spectrometry (ICP-MS) (1-3 elemen)", "qty": 1, "harga": 1776900}]}]}, {"id": "s118", "nama": "Abon Ikan", "kategori": "Produk pangan", "catatan": "Varian A: formalin, Pb, As", "syarat": "4 bungkus @100 gram", "params": [{"id": "p70", "nama": "Organoleptik", "ket": "", "metode": [{"metode": "Organoleptik", "qty": 1, "harga": 31257}]}, {"id": "p71", "nama": "Formalin", "ket": "", "metode": [{"metode": "Spektrofotometri UV-Vis/Infra merah", "qty": 1, "harga": 731992}, {"metode": "Destilasi", "qty": 1, "harga": 231883}]}, {"id": "p72", "nama": "Pk Pb, As", "ket": "", "metode": [{"metode": "Destruksi basah dengan microwave", "qty": 1, "harga": 249806}, {"metode": "Uji Inductively Coupled Plasma - Optical Emission Spectrometry (ICPOES) / Inductively Coupled Plasma Mass Spectrometry (ICP-MS) (1-3 elemen)", "qty": 1, "harga": 1776900}]}]}, {"id": "s124", "nama": "Abon Ikan", "kategori": "Produk pangan", "catatan": "Varian B: formalin, Pb, As, Cd/Hg", "syarat": "4 bungkus @100 gram", "params": [{"id": "p73", "nama": "Organoleptik", "ket": "", "metode": [{"metode": "Organoleptik", "qty": 1, "harga": 31257}]}, {"id": "p74", "nama": "Formalin", "ket": "", "metode": [{"metode": "Spektrofotometri UV-Vis/Infra merah", "qty": 1, "harga": 731992}, {"metode": "Destilasi", "qty": 1, "harga": 231883}]}, {"id": "p75", "nama": "Pk Pb, As, Cd/Hg", "ket": "Cd/Hg pilih salah satu", "metode": [{"metode": "Destruksi basah dengan microwave", "qty": 1, "harga": 249806}, {"metode": "Uji Inductively Coupled Plasma - Optical Emission Spectrometry (ICPOES) / Inductively Coupled Plasma Mass Spectrometry (ICP-MS) (1-3 elemen)", "qty": 1, "harga": 1776900}]}]}, {"id": "s130", "nama": "Abon Ikan", "kategori": "Produk pangan", "catatan": "Varian C: formalin, Pb, As, Cd, Hg, pewarna", "syarat": "4 bungkus @100 gram", "params": [{"id": "p76", "nama": "Organoleptik", "ket": "", "metode": [{"metode": "Organoleptik", "qty": 1, "harga": 31257}]}, {"id": "p77", "nama": "Formalin", "ket": "", "metode": [{"metode": "Spektrofotometri UV-Vis/Infra merah", "qty": 1, "harga": 731992}, {"metode": "Destilasi", "qty": 1, "harga": 231883}]}, {"id": "p78", "nama": "Pk Pb, As, Cd, Hg", "ket": "", "metode": [{"metode": "Destruksi basah dengan microwave", "qty": 1, "harga": 249806}, {"metode": "Uji Inductively Coupled Plasma - Optical Emission Spectrometry (ICPOES) / Inductively Coupled Plasma Mass Spectrometry (ICP-MS) (1-3 elemen)", "qty": 1, "harga": 1776900}]}, {"id": "p79", "nama": "Ident pewarna", "ket": "", "metode": [{"metode": "Uji kromatografi kertas", "qty": 1, "harga": 183243}]}]}, {"id": "s137", "nama": "Abon Daging", "kategori": "Produk pangan", "catatan": "", "syarat": "4 bungkus @100 gram", "params": [{"id": "p80", "nama": "Organoleptik", "ket": "", "metode": [{"metode": "Organoleptik", "qty": 1, "harga": 31257}]}, {"id": "p81", "nama": "Spektrofotometri UV-Vis/Infra merah", "ket": "", "metode": [{"metode": "Spektrofotometri UV-Vis/Infra merah", "qty": 1, "harga": 731992}]}, {"id": "p82", "nama": "Ident pewarna", "ket": "", "metode": [{"metode": "Uji kromatografi kertas", "qty": 1, "harga": 183243}]}, {"id": "p83", "nama": "Pk Pb, As", "ket": "", "metode": [{"metode": "Destruksi basah dengan microwave", "qty": 1, "harga": 249806}, {"metode": "Uji Inductively Coupled Plasma - Optical Emission Spectrometry (ICPOES) / Inductively Coupled Plasma Mass Spectrometry (ICP-MS) (1-3 elemen)", "qty": 1, "harga": 1776900}]}]}, {"id": "s143", "nama": "Kopi Mangrove", "kategori": "Produk pangan", "catatan": "", "syarat": "4 bungkus @100 gram", "params": [{"id": "p84", "nama": "Organoleptik", "ket": "", "metode": [{"metode": "Organoleptik", "qty": 1, "harga": 31257}]}, {"id": "p85", "nama": "PK Air", "ket": "", "metode": [{"metode": "Gravimetri", "qty": 1, "harga": 164944}]}, {"id": "p86", "nama": "PK Abu", "ket": "", "metode": [{"metode": "Destruksi kering (kadar abu/sisa pemijaran)", "qty": 1, "harga": 191319}, {"metode": "Gravimetri", "qty": 1, "harga": 164944}]}, {"id": "p87", "nama": "PK Sari Kopi", "ket": "", "metode": [{"metode": "Gravimetri", "qty": 1, "harga": 164944}]}, {"id": "p88", "nama": "PK Kafein Anhidrat", "ket": "", "metode": [{"metode": "KCKT/UPLC/Kromatografi Ion (1-3 senyawa)", "qty": 1, "harga": 851297}]}, {"id": "p89", "nama": "PK Pb, Zn, Hg", "ket": "", "metode": [{"metode": "Destruksi basah dengan microwave", "qty": 1, "harga": 749418}, {"metode": "Uji Inductively Coupled Plasma - Optical Emission Spectrometry (ICPOES) / Inductively Coupled Plasma Mass Spectrometry (ICP-MS) (1-3 elemen)", "qty": 1, "harga": 1776900}]}]}, {"id": "s152", "nama": "Kapsul Ikan Gabus", "kategori": "Obat & obat tradisional", "catatan": "", "syarat": "2 botol isi 30 kapsul untuk kimia\n3 botol isi 30 kapsul untuk mikro", "params": [{"id": "p90", "nama": "Organoleptik", "ket": "", "metode": [{"metode": "Organoleptik", "qty": 1, "harga": 31257}]}, {"id": "p91", "nama": "Kadar air", "ket": "", "metode": [{"metode": "Destilasi", "qty": 1, "harga": 231883}]}, {"id": "p92", "nama": "PK Pb, Cd, As", "ket": "", "metode": [{"metode": "Uji Inductively Coupled Plasma - Optical Emission Spectrometry (ICPOES) / Inductively Coupled Plasma Mass Spectrometry (ICP-MS) (1-3 elemen)", "qty": 1, "harga": 1776900}]}, {"id": "p93", "nama": "Keseragaman bobot", "ket": "", "metode": [{"metode": "Keseragaman bobot", "qty": 1, "harga": 31257}]}, {"id": "p94", "nama": "ALT", "ket": "", "metode": [{"metode": "Uji cemaran mikroba metode kuantitatif/semi kuantitatif produk non pangan (obat, SK, OBA, Obat Kuasi, Kosmetik)", "qty": 1, "harga": 518980}]}, {"id": "p95", "nama": "AKK", "ket": "", "metode": [{"metode": "Uji cemaran mikroba metode kuantitatif/semi kuantitatif produk non pangan (obat, SK, OBA, Obat Kuasi, Kosmetik)", "qty": 1, "harga": 518980}]}, {"id": "p96", "nama": "E-Coli", "ket": "", "metode": [{"metode": "Uji cemaran mikroba metode kuantitatif/semi kuantitatif produk non pangan (obat, SK, OBA, Obat Kuasi, Kosmetik)", "qty": 1, "harga": 518980}]}, {"id": "p97", "nama": "Enterobacterriceae", "ket": "", "metode": [{"metode": "Uji cemaran mikroba metode kuantitatif/semi kuantitatif produk non pangan (obat, SK, OBA, Obat Kuasi, Kosmetik)", "qty": 1, "harga": 518980}]}, {"id": "p98", "nama": "Clostridia", "ket": "", "metode": [{"metode": "Uji cemaran mikroba metode kualitatif produk non pangan (obat, SK, OBA, Obat Kuasi, Kosmetik)", "qty": 1, "harga": 694576}]}, {"id": "p99", "nama": "Salmonella", "ket": "", "metode": [{"metode": "Uji cemaran mikroba metode kualitatif produk non pangan (obat, SK, OBA, Obat Kuasi, Kosmetik)", "qty": 1, "harga": 694576}]}, {"id": "p100", "nama": "Shigella", "ket": "", "metode": [{"metode": "Uji cemaran mikroba metode kualitatif produk non pangan (obat, SK, OBA, Obat Kuasi, Kosmetik)", "qty": 1, "harga": 694576}]}]}, {"id": "s164", "nama": "Kue Pia", "kategori": "Produk pangan", "catatan": "", "syarat": "9 bungkus @ 100 gram\nSesuaikan dengan kemasan aslinya", "params": [{"id": "p101", "nama": "Organoleptik", "ket": "", "metode": [{"metode": "Organoleptik", "qty": 1, "harga": 31257}]}, {"id": "p102", "nama": "Ident Pewarna", "ket": "", "metode": [{"metode": "Kromatografi Kertas", "qty": 1, "harga": 183243}]}, {"id": "p103", "nama": "PK Sorbat", "ket": "", "metode": [{"metode": "Uji kromatografi cair kinerja tinggi/UPLC/Kromatografi Ion (1-3 senyawa)", "qty": 1, "harga": 851297}]}, {"id": "p104", "nama": "Pk Pb, Cd", "ket": "", "metode": [{"metode": "Destruksi basah dengan microwave", "qty": 1, "harga": 249806}, {"metode": "Uji Inductively Coupled Plasma - Optical Emission Spectrometry (ICPOES)/ Inductively Coupled Plasma Mass Spectrometry (ICP-MS) (1-3 elemen)", "qty": 1, "harga": 1776900}]}, {"id": "p105", "nama": "Salmonella", "ket": "", "metode": [{"metode": "Uji cemaran mikroba metode kualitatif produk pangan (4x pengujian atau lebih)", "qty": 1, "harga": 1642350}]}, {"id": "p106", "nama": "Angka Kapang Khamir", "ket": "", "metode": [{"metode": "Uji cemaran mikroba metode kuantitatif/semi kuantitatif produk pangan (4x pengujian atau lebih)", "qty": 1, "harga": 1154627}]}, {"id": "p107", "nama": "Staphylococcus", "ket": "", "metode": [{"metode": "Uji cemaran mikroba metode kuantitatif/semi kuantitatif produk pangan (4x pengujian atau lebih)", "qty": 1, "harga": 1154627}]}]}, {"id": "s173", "nama": "Ident Rhodamin B", "kategori": "Parameter pangan", "catatan": "Metode ICP", "syarat": "", "params": [{"id": "p108", "nama": "Organoleptik", "ket": "", "metode": [{"metode": "Organoleptik", "qty": 1, "harga": 31257}]}, {"id": "p109", "nama": "Ident Rhodamin B", "ket": "", "metode": [{"metode": "Ekstraksi cair-cair/Ekstraksi padat-cair (SPE)", "qty": 1, "harga": 392015}, {"metode": "Uji Inductively Coupled Plasma - Optical Emission Spectrometry (ICPOES)/ Inductively Coupled Plasma Mass Spectrometry (ICP-MS) (1-3 elemen)", "qty": 1, "harga": 1776900}]}]}, {"id": "s177", "nama": "PK Sulfit", "kategori": "Parameter pangan", "catatan": "", "syarat": "4 bungkus @100 gram", "params": [{"id": "p110", "nama": "Organoleptik", "ket": "", "metode": [{"metode": "Organoleptik", "qty": 1, "harga": 31257}]}, {"id": "p111", "nama": "PK Sulfit", "ket": "", "metode": [{"metode": "Destilasi", "qty": 1, "harga": 231883}, {"metode": "Titrimetri", "qty": 1, "harga": 301265}]}]}, {"id": "s181", "nama": "Minyak VCO", "kategori": "Produk pangan", "catatan": "", "syarat": "3 botol\nSesuaikan dengan kemasan aslinya", "params": [{"id": "p112", "nama": "Organoleptik", "ket": "", "metode": [{"metode": "Organoleptik", "qty": 1, "harga": 31257}]}, {"id": "p113", "nama": "PK Bilangan Peroksida", "ket": "", "metode": [{"metode": "Titrimetri", "qty": 1, "harga": 301265}]}, {"id": "p114", "nama": "FFA", "ket": "", "metode": [{"metode": "Titrimetri", "qty": 1, "harga": 301265}]}, {"id": "p115", "nama": "PK BHA, BHT, TBHQ, PG", "ket": "", "metode": [{"metode": "KCKT/UPLC/Kromatografi Ion (4 senyawa atau lebih)", "qty": 1, "harga": 901297}]}]}, {"id": "s186", "nama": "Ident Rhodamin B", "kategori": "Parameter pangan", "catatan": "Metode spektrofotometri", "syarat": "4 bungkus @100 gram", "params": [{"id": "p116", "nama": "Organoleptik", "ket": "", "metode": [{"metode": "Organoleptik", "qty": 1, "harga": 31257}]}, {"id": "p117", "nama": "Ident Rhodamin B", "ket": "", "metode": [{"metode": "Ekstraksi Padat Cair", "qty": 1, "harga": null}, {"metode": "Spektrofotometri Vis", "qty": 1, "harga": 731992}]}]}, {"id": "s190", "nama": "Cookies Sagu", "kategori": "Produk pangan", "catatan": "", "syarat": "4 bungkus @100 gram\nSesuaikan dengan kemasan aslinya", "params": [{"id": "p118", "nama": "Organoleptik", "ket": "", "metode": [{"metode": "Organoleptik", "qty": 1, "harga": 31257}]}, {"id": "p119", "nama": "Karbohidrat", "ket": "", "metode": [{"metode": "Reaksi hidrolisis dengan enzimatik/asam/basa", "qty": 1, "harga": 170691}, {"metode": "Titrimetri, kecuali argentometri", "qty": 1, "harga": 301265}]}, {"id": "p120", "nama": "Protein", "ket": "", "metode": [{"metode": "Destruksi basah dengan microwave", "qty": 1, "harga": 249806}, {"metode": "Destilasi", "qty": 1, "harga": 231883}, {"metode": "Titrimetri, kecuali argentometri", "qty": 1, "harga": 301265}]}, {"id": "p121", "nama": "Kadar Air", "ket": "", "metode": [{"metode": "Gravimetri", "qty": 1, "harga": 164944}]}, {"id": "p122", "nama": "Kadar Abu", "ket": "", "metode": [{"metode": "Destruksi kering (kadar abu/sisa pemijaran)", "qty": 1, "harga": 191319}, {"metode": "Gravimetri", "qty": 1, "harga": 164944}]}, {"id": "p123", "nama": "Kadar Lemak", "ket": "", "metode": [{"metode": "Ekstraksi cair-cair/Ekstraksi padat cair", "qty": 1, "harga": 392015}, {"metode": "Gravimetri", "qty": 1, "harga": 164944}]}]}, {"id": "s203", "nama": "Keripik Buah", "kategori": "Produk pangan", "catatan": "", "syarat": "9 bungkus @100 gram\nSesuaikan dengan kemasan aslinya", "params": [{"id": "p124", "nama": "Organoleptik", "ket": "", "metode": [{"metode": "Organoleptik", "qty": 1, "harga": 31257}]}, {"id": "p125", "nama": "Pk Pb, As, Cd", "ket": "", "metode": [{"metode": "Destruksi basah", "qty": 3, "harga": 249806}, {"metode": "Uji Inductively Coupled Plasma - Optical Emission Spectrometry (ICPOES) / Inductively Coupled Plasma Mass Spectrometry (ICP-MS) (1-3 elemen)", "qty": 1, "harga": 1776900}]}, {"id": "p126", "nama": "Pk Pewarna dan Pemanis", "ket": "", "metode": [{"metode": "KCKT/UPLC/Kromatografi Ion (1-3 senyawa)", "qty": 1, "harga": 851297}]}, {"id": "p127", "nama": "E-Coli", "ket": "", "metode": [{"metode": "Uji cemaran mikroba metode kuantitatif/semi kuantitatif produk pangan (4x pengujian atau lebih)", "qty": 1, "harga": 1154627}]}, {"id": "p128", "nama": "ALT", "ket": "", "metode": [{"metode": "Uji cemaran mikroba metode kuantitatif/semi kuantitatif produk pangan (4x pengujian atau lebih)", "qty": 1, "harga": 1154627}]}, {"id": "p129", "nama": "AKK", "ket": "", "metode": [{"metode": "Uji cemaran mikroba metode kuantitatif/semi kuantitatif produk pangan (4x pengujian atau lebih)", "qty": 1, "harga": 1154627}]}]}, {"id": "s211", "nama": "Makanan Ringan Simulasi, Makanan Ringan Ekstrudat", "kategori": "Produk pangan", "catatan": "", "syarat": "9 bungkus @100 gram\nSesuaikan dengan kemasan aslinya", "params": [{"id": "p130", "nama": "Organoleptik", "ket": "", "metode": [{"metode": "Organoleptik", "qty": 1, "harga": 31257}]}, {"id": "p131", "nama": "Pk Pb, As, Cd", "ket": "", "metode": [{"metode": "Destruksi basah", "qty": 3, "harga": 249806}, {"metode": "Uji Inductively Coupled Plasma - Optical Emission Spectrometry (ICPOES) / Inductively Coupled Plasma Mass Spectrometry (ICP-MS) (1-3 elemen)", "qty": 1, "harga": 1776900}]}, {"id": "p132", "nama": "Pk Pewarna dan Pemanis", "ket": "", "metode": [{"metode": "KCKT/UPLC/Kromatografi Ion (1-3 senyawa)", "qty": 1, "harga": 851297}]}, {"id": "p133", "nama": "E-Coli", "ket": "", "metode": [{"metode": "Uji cemaran mikroba metode kuantitatif/semi kuantitatif produk pangan (4x pengujian atau lebih)", "qty": 1, "harga": 1154627}]}, {"id": "p134", "nama": "ALT", "ket": "", "metode": [{"metode": "Uji cemaran mikroba metode kuantitatif/semi kuantitatif produk pangan (4x pengujian atau lebih)", "qty": 1, "harga": 1154627}]}, {"id": "p135", "nama": "AKK", "ket": "", "metode": [{"metode": "Uji cemaran mikroba metode kuantitatif/semi kuantitatif produk pangan (4x pengujian atau lebih)", "qty": 1, "harga": 1154627}]}]}, {"id": "s219", "nama": "Bakso/Pentol/Siomay/Batagor/Cilok", "kategori": "Produk pangan", "catatan": "", "syarat": "9 bungkus @100 gram", "params": [{"id": "p136", "nama": "Organoleptik", "ket": "", "metode": [{"metode": "Organoleptik", "qty": 1, "harga": 31257}]}, {"id": "p137", "nama": "Ident Formalin", "ket": "", "metode": [{"metode": "Spektrofotometri UV-Vis", "qty": 1, "harga": 731992}, {"metode": "Destilasi", "qty": 1, "harga": 231883}]}, {"id": "p138", "nama": "Ident Boraks", "ket": "", "metode": [{"metode": "Destruksi Kering", "qty": 1, "harga": 191319}, {"metode": "Spektrofotometri UV-Vis", "qty": 1, "harga": 731992}]}, {"id": "p139", "nama": "E-Coli", "ket": "", "metode": [{"metode": "Uji cemaran mikroba metode kuantitatif/semi kuantitatif produk pangan (1-3x pengujian)", "qty": 1, "harga": 669480}]}, {"id": "p140", "nama": "Salmonella", "ket": "", "metode": [{"metode": "Uji cemaran mikroba metode kualitatif produk pangan (4x pengujian atau lebih)", "qty": 1, "harga": 1642350}]}, {"id": "p141", "nama": "S. Aureus", "ket": "", "metode": [{"metode": "Uji cemaran mikroba metode kuantitatif/semi kuantitatif produk pangan (4x pengujian atau lebih)", "qty": 1, "harga": 1154627}]}]}, {"id": "s228", "nama": "Pangsit/Pastel/Lumpia/Risol/Samosa Kering", "kategori": "Produk pangan", "catatan": "", "syarat": "9 bungkus @100 gram\nSesuaikan dengan kemasan aslinya", "params": [{"id": "p142", "nama": "Organoleptik", "ket": "", "metode": [{"metode": "Organoleptik", "qty": 1, "harga": 31257}]}, {"id": "p143", "nama": "Ident Formalin", "ket": "", "metode": [{"metode": "Spektrofotometri UV-Vis", "qty": 1, "harga": 731992}, {"metode": "Destilasi", "qty": 1, "harga": 231883}]}, {"id": "p144", "nama": "Pk Pb, Cd", "ket": "", "metode": [{"metode": "Destruksi basah", "qty": 2, "harga": 249806}, {"metode": "Uji Inductively Coupled Plasma - Optical Emission Spectrometry (ICPOES) / Inductively Coupled Plasma Mass Spectrometry (ICP-MS) (1-3 elemen)", "qty": 1, "harga": 1776900}]}, {"id": "p145", "nama": "E-Coli", "ket": "", "metode": [{"metode": "Uji cemaran mikroba metode kuantitatif/semi kuantitatif produk pangan (1-3x pengujian)", "qty": 1, "harga": 669480}]}, {"id": "p146", "nama": "Salmonella", "ket": "", "metode": [{"metode": "Uji cemaran mikroba metode kualitatif produk pangan (4x pengujian atau lebih)", "qty": 1, "harga": 1642350}]}, {"id": "p147", "nama": "S. Aureus", "ket": "", "metode": [{"metode": "Uji cemaran mikroba metode kuantitatif/semi kuantitatif produk pangan (4x pengujian atau lebih)", "qty": 1, "harga": 1154627}]}]}, {"id": "s237", "nama": "Sambal/Saus Tomat/Saus Cabe", "kategori": "Produk pangan", "catatan": "", "syarat": "9 bungkus @100 gram\nSesuaikan dengan kemasan aslinya", "params": [{"id": "p148", "nama": "Organoleptik", "ket": "", "metode": [{"metode": "Organoleptik", "qty": 1, "harga": 31257}]}, {"id": "p149", "nama": "Pk Benzoat, Siklamat", "ket": "", "metode": [{"metode": "KCKT/UPLC/Kromatografi Ion (1-3 senyawa)", "qty": 1, "harga": 851297}]}, {"id": "p150", "nama": "Ident Rhodamin B", "ket": "", "metode": [{"metode": "Ekstraksi Padat Cair", "qty": 1, "harga": 392015}, {"metode": "Spektrofotometri Vis", "qty": 1, "harga": 731992}]}, {"id": "p151", "nama": "Salmonella", "ket": "", "metode": [{"metode": "Uji cemaran mikroba metode kualitatif produk pangan (4xpengujian atau lebih)", "qty": 1, "harga": 1642350}]}]}, {"id": "s243", "nama": "Madu", "kategori": "Produk pangan", "catatan": "", "syarat": "4 botol @100 gram\nSesuaikan dengan kemasan aslinya", "params": [{"id": "p152", "nama": "Organoleptik", "ket": "", "metode": [{"metode": "Organoleptik", "qty": 1, "harga": 31257}]}, {"id": "p153", "nama": "Enzim Diastase", "ket": "", "metode": [{"metode": "Spektrofotometri Vis", "qty": 1, "harga": 731992}]}, {"id": "p154", "nama": "PK Hidroksimetil Furfural", "ket": "", "metode": [{"metode": "KCKT", "qty": 1, "harga": 851297}]}]}, {"id": "s247", "nama": "Minyak Tawon diduga Palsu (sampel kepolisian)", "kategori": "Obat & obat tradisional", "catatan": "Uji awal", "syarat": "4 botol @ 20 ml\n3 botol @ 30 ml\n2 botol @ 60 ml\n2 botol @ 90 ml", "params": [{"id": "p155", "nama": "Organoleptik", "ket": "", "metode": [{"metode": "Organoleptik", "qty": 1, "harga": 31257}]}, {"id": "p156", "nama": "Parasetamol", "ket": "", "metode": [{"metode": "Uji kromatografi cair kinerja tinggi/UPLC/Kromatografi Ion (1-3 senyawa)", "qty": 1, "harga": 851297}]}, {"id": "p157", "nama": "Fenilbutason, Piroksikam, Ibuprofen, Natrium Diklofenak", "ket": "", "metode": [{"metode": "Uji kromatografi cair kinerja tinggi/UPLC/Kromatografi Ion (4 senyawa atau lebih)", "qty": 1, "harga": 901297}]}, {"id": "p158", "nama": "Antalgin", "ket": "", "metode": [{"metode": "Uji kromatografi cair kinerja tinggi/UPLC/Kromatografi Ion (1-3 senyawa)", "qty": 1, "harga": 851297}]}, {"id": "p159", "nama": "Asam mefenamat, Indometasin", "ket": "", "metode": [{"metode": "Uji kromatografi lapis tipis", "qty": 1, "harga": 389738}]}, {"id": "p160", "nama": "Deksametason", "ket": "", "metode": [{"metode": "Uji kromatografi lapis tipis", "qty": 1, "harga": 389738}]}, {"id": "p161", "nama": "Prednison", "ket": "", "metode": [{"metode": "Uji kromatografi lapis tipis", "qty": 1, "harga": 389738}]}, {"id": "p162", "nama": "Allopurinol", "ket": "", "metode": [{"metode": "Uji kromatografi lapis tipis", "qty": 1, "harga": 389738}]}, {"id": "p163", "nama": "Prednisolon", "ket": "", "metode": [{"metode": "Uji kromatografi lapis tipis", "qty": 1, "harga": 389738}]}, {"id": "p164", "nama": "Betametason", "ket": "", "metode": [{"metode": "Uji kromatografi lapis tipis", "qty": 1, "harga": 389738}]}, {"id": "p165", "nama": "Metil prednisolon", "ket": "", "metode": [{"metode": "Uji kromatografi lapis tipis", "qty": 1, "harga": 389738}]}]}, {"id": "s259", "nama": "Minyak Tawon diduga Palsu (sampel kepolisian)", "kategori": "Obat & obat tradisional", "catatan": "Lanjutan bila noda KLT sejajar dengan baku", "syarat": "4 botol @ 20 ml\n3 botol @ 30 ml\n2 botol @ 60 ml\n2 botol @ 90 ml", "params": [{"id": "p166", "nama": "Asam mefenamat, Indometasin", "ket": "", "metode": [{"metode": "Uji spektrofotometri UV-Vis/Infra merah", "qty": 1, "harga": 731992}]}, {"id": "p167", "nama": "Deksametason", "ket": "", "metode": [{"metode": "Uji kromatografi cair kinerja tinggi/UPLC/Kromatografi Ion (1-3 senyawa)", "qty": 1, "harga": 851297}]}, {"id": "p168", "nama": "Prednison", "ket": "", "metode": [{"metode": "Uji kromatografi cair kinerja tinggi/UPLC/Kromatografi Ion (1-3 senyawa)", "qty": 1, "harga": 851297}]}, {"id": "p169", "nama": "Allopurinol", "ket": "", "metode": [{"metode": "Uji spektrofotometri UV-Vis/Infra merah", "qty": 1, "harga": 731992}]}, {"id": "p170", "nama": "Prednisolon", "ket": "", "metode": [{"metode": "Uji kromatografi cair kinerja tinggi/UPLC/Kromatografi Ion (1-3 senyawa)", "qty": 1, "harga": 851297}]}, {"id": "p171", "nama": "Betametason", "ket": "", "metode": [{"metode": "Uji kromatografi cair kinerja tinggi/UPLC/Kromatografi Ion (1-3 senyawa)", "qty": 1, "harga": 851297}]}, {"id": "p172", "nama": "Metil prednisolon", "ket": "", "metode": [{"metode": "Uji kromatografi cair kinerja tinggi/UPLC/Kromatografi Ion (1-3 senyawa)", "qty": 1, "harga": 851297}]}]}, {"id": "s267", "nama": "PK Aflatoksin", "kategori": "Parameter pangan", "catatan": "", "syarat": "4 botol @100 gram\nSesuaikan dengan kemasan aslinya", "params": [{"id": "p173", "nama": "Organoleptik", "ket": "", "metode": [{"metode": "Organoleptik", "qty": 1, "harga": 31257}]}, {"id": "p174", "nama": "PK Aflatoksin", "ket": "", "metode": [{"metode": "Ekstraksi padat-cair dengan immunoaffinity column", "qty": 1, "harga": 989143}, {"metode": "KCKT derivatisasi", "qty": 1, "harga": 921297}]}]}, {"id": "s271", "nama": "PK Glikosida Steviol", "kategori": "Parameter pangan", "catatan": "", "syarat": "4 botol @100 gram\nSesuaikan dengan kemasan aslinya", "params": [{"id": "p175", "nama": "Organoleptik", "ket": "", "metode": [{"metode": "Organoleptik", "qty": 1, "harga": 31257}]}, {"id": "p176", "nama": "Steviosida dan Rebaudisida A", "ket": "", "metode": [{"metode": "Ekstraksi cair-cair/Ekstraksi padat-cair (SPE)", "qty": 1, "harga": 392015}, {"metode": "KCKT/UPLC/Kromatografi Ion (1-3 senyawa)", "qty": 1, "harga": 851297}]}]}, {"id": "sagu", "nama": "Tepung Sagu", "kategori": "Produk pangan", "catatan": "", "syarat": "", "params": [{"id": "p177", "nama": "Organoleptik", "ket": "", "metode": [{"metode": "Organoleptik", "qty": 1, "harga": 31257}]}, {"id": "p178", "nama": "Logam berat (Pb, As, Hg, Cd)", "ket": "", "metode": [{"metode": "Uji Inductively Coupled Plasma - Optical Emission Spectrometry (ICPOES) / Inductively Coupled Plasma Mass Spectrometry (ICP-MS) (4 senyawa/elemen atau lebih)", "qty": 1, "harga": 2217219}, {"metode": "Spektrofotometri UV-Vis/Infra merah", "qty": 1, "harga": 731992}]}, {"id": "p179", "nama": "Bacillus", "ket": "Cemaran mikroba", "metode": [{"metode": "Uji cemaran mikroba metode kuantitatif/semi kuantitatif produk pangan (4x pengujian atau lebih)", "qty": 1, "harga": 1154627}]}, {"id": "p180", "nama": "Staphylococcus", "ket": "Cemaran mikroba", "metode": [{"metode": "Uji cemaran mikroba metode kualitatif produk pangan (4x pengujian atau lebih)", "qty": 1, "harga": 1642350}]}, {"id": "p181", "nama": "Salmonella", "ket": "Cemaran mikroba", "metode": [{"metode": "Uji cemaran mikroba metode kuantitatif/semi kuantitatif produk pangan (4x pengujian atau lebih)", "qty": 1, "harga": 1154627}]}]}];
+
+const ONLINE = Boolean(API_URL && CLIENT_ID);
+const ROLE_NAMES = {admin:"Admin", super:"Super Admin"};
+const TABS = {simulasi:"Simulasi biaya", data:"Kelola data", riwayat:"Riwayat", pengguna:"Pengguna"};
+const CART_KEY = "tarif-lembar-v1", CACHE_KEY = "tarif-cache-v1", DEMO_KEY = "tarif-contoh-v1", TOKEN_KEY = "tarif-token";
+
+const $ = s => document.querySelector(s);
+const clone = o => JSON.parse(JSON.stringify(o));
+const esc = v => String(v??"").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const rp = n => "Rp" + Math.round(n).toLocaleString("id-ID");
+const uid = () => "x" + Date.now().toString(36) + Math.random().toString(36).slice(2,6);
+function read(store, key){ try{ return JSON.parse(store.getItem(key)) }catch(e){ return null } }
+function write(store, key, value){ try{ store.setItem(key, JSON.stringify(value)) }catch(e){} }
+
+/* ---------- sumber data ---------- */
+function fail(code, message){ const e = new Error(message); e.code = code; return e }
+function unwrap(j){ if(!j || !j.ok) throw fail(j?.code || "server", j?.error || "Server membalas tidak semestinya."); return j.data }
+async function request(options){
+  let res, json;
+  try{ res = await fetch(API_URL, options) }catch(e){ throw fail("network", "Tidak bisa terhubung ke server. Periksa koneksi internet.") }
+  try{ json = await res.json() }catch(e){ throw fail("server", "Server membalas tidak semestinya.") }
+  return unwrap(json);
+}
+const server = {
+  load: () => request({cache:"no-store"}),
+  // Tanpa header Content-Type supaya tidak memicu preflight CORS yang ditolak Apps Script.
+  call: (action, payload={}) => request({method:"POST", body:JSON.stringify({...payload, action, idToken:auth.token})})
+};
+/* Mode contoh: meniru server di browser ini saja. */
+const demo = {
+  store(){
+    return read(localStorage, DEMO_KEY) || {samples:SEED.map(s => ({...clone(s), versi:1})), history:[],
+      users:[{email:"pemilik@contoh.id", nama:"Pemilik script", peran:"super", aktif:true, tetap:true}]};
+  },
+  async load(){ return {samples:this.store().samples} },
+  async call(action, p={}){
+    const d = this.store();
+    const log = (aksi, sampel) => d.history.unshift({waktu:new Date().toISOString(), email:auth.email, aksi, sampel, rincian:"(mode contoh)"});
+    if(action === "me") return {email:auth.email, role:auth.role};
+    if(action === "history") return d.history.slice(0,100);
+    if(action === "users") return d.users;
+    if(action === "saveSample"){
+      const s = {...p.sample, versi:Date.now()}, i = d.samples.findIndex(x => x.id === s.id);
+      if(i < 0) d.samples.push(s); else d.samples[i] = s;
+      log(i < 0 ? "tambah" : "ubah", s.nama);
+    }
+    if(action === "deleteSample"){ log("hapus", d.samples.find(x => x.id === p.id)?.nama); d.samples = d.samples.filter(x => x.id !== p.id) }
+    if(action === "seed") d.samples = p.samples.map(s => ({...s, versi:Date.now()}));
+    if(action === "saveUser"){
+      const u = {email:p.email.trim().toLowerCase(), nama:p.nama, peran:p.peran, aktif:p.aktif !== false}, i = d.users.findIndex(x => x.email === u.email);
+      if(d.users[i]?.tetap) throw fail("forbidden", "Pemilik script tidak bisa diubah.");
+      if(i < 0) d.users.push(u); else d.users[i] = u;
+    }
+    if(action === "removeUser") d.users = d.users.filter(x => x.email !== p.email || x.tetap);
+    write(localStorage, DEMO_KEY, d);
+    return action.endsWith("User") ? d.users : {samples:d.samples};
+  }
+};
+const api = ONLINE ? server : demo;
+
+/* ---------- keadaan ---------- */
+let data = null;            // daftar sampel; null = belum dimuat
+let cart = read(localStorage, CART_KEY) || [];
+let auth = {token:null, email:null, role:null};   // role null = Viewer
+const ui = {tab:"simulasi", sel:null, q:"", kat:"", off:{}, qty:1, draft:null, dirty:false, staleAt:null, loadError:null, list:null};
+
+const find = id => (data || []).find(s => s.id === id);
+const lineSum = m => (m.harga ?? 0) * (m.qty || 0);
+const paramSum = p => p.metode.reduce((a,m) => a + lineSum(m), 0);
+const sampleSum = (s, off={}) => s.params.filter(p => !off[p.id]).reduce((a,p) => a + paramSum(p), 0);
+const missing = (s, off={}) => s.params.some(p => !off[p.id] && p.metode.some(m => m.harga == null));
+const saveCart = () => write(localStorage, CART_KEY, cart);
+
+let toastTimer;
+function toast(m){ const t = $("#toast"); t.textContent = m; t.classList.add("show"); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 3200) }
+function ask(msg, yes){ const d = $("#dlg"); $("#dlgmsg").textContent = msg; d.returnValue = ""; d.onclose = () => { if(d.returnValue === "yes") yes() }; d.showModal() }
+function guard(next){
+  if(ui.dirty) return ask("Perubahan belum disimpan. Buang perubahan ini?", () => { ui.dirty = false; ui.draft = null; next() });
+  ui.draft = null; next();
+}
+
+function setData(samples){
+  data = samples;
+  if(ONLINE) write(localStorage, CACHE_KEY, {samples, at:Date.now()});
+  if(!find(ui.sel)) ui.sel = data[0]?.id ?? null;
+  ui.staleAt = null; ui.loadError = null;
+}
+async function refresh(){
+  try{
+    const before = JSON.stringify(data), fresh = (await api.load()).samples;
+    setData(fresh);
+    if(before !== JSON.stringify(fresh) && !ui.dirty){ ui.draft = null; render() }
+    else renderBanner();
+  }catch(e){
+    ui.loadError = e.message;
+    data ? renderBanner() : render();
+  }
+}
+
+/* Jalankan permintaan ke server dengan penanganan galat yang sama. */
+async function run(job){
+  if(document.body.classList.contains("busy")) return;
+  document.body.classList.add("busy");
+  try{ await job() }
+  catch(e){
+    if(e.code === "auth"){ auth.token = null; sessionStorage.removeItem(TOKEN_KEY); openLogin("Sesi login habis. Masuk lagi, lalu ulangi. Isian Anda masih ada.") }
+    else if(e.code === "conflict") ask(e.message + " Muat data terbaru sekarang? Isian yang belum disimpan akan hilang.", () => { ui.dirty = false; ui.draft = null; refresh().then(render) });
+    else if(e.code === "forbidden"){ toast(e.message); }
+    else toast(e.message);
+  }
+  finally{ document.body.classList.remove("busy") }
+}
+
+/* ---------- login ---------- */
+function openLogin(note=""){
+  const d = $("#masuk");
+  d.innerHTML = `<h2>Masuk pengelola</h2><p>${ONLINE ? "Gunakan akun Google yang sudah didaftarkan sebagai Admin atau Super Admin." : "Mode contoh: belum ada login asli. Pilih level untuk mencoba."}</p>
+    <p id="loginmsg" role="alert" style="color:var(--danger)">${esc(note)}</p>
+    ${ONLINE ? '<div id="gbtn" style="min-height:44px"></div>' : '<div class="actions" style="justify-content:flex-start"><button class="btn solid" data-act="demoLogin" data-id="admin">Admin contoh</button><button class="btn solid" data-act="demoLogin" data-id="super">Super Admin contoh</button></div>'}
+    <div class="actions" style="margin-top:14px"><button class="btn" data-act="closeLogin">Tutup</button></div>`;
+  if(!d.open) d.showModal();
+  if(ONLINE) loadGoogle().then(() => {
+    google.accounts.id.initialize({client_id:CLIENT_ID, callback:onCredential});
+    google.accounts.id.renderButton($("#gbtn"), {theme:"outline", size:"large", width:300});
+  }).catch(() => { $("#loginmsg").textContent = "Tombol login Google gagal dimuat. Periksa koneksi internet." });
+}
+let googleReady;
+function loadGoogle(){
+  return googleReady ||= new Promise((ok, no) => {
+    const s = document.createElement("script");
+    s.src = "https://accounts.google.com/gsi/client"; s.onload = ok;
+    s.onerror = () => { googleReady = null; s.remove(); no() };
+    document.head.append(s);
+  });
+}
+async function signIn(token){
+  const previous = auth.token;
+  auth.token = token;
+  try{
+    const me = await api.call("me");
+    auth = {token, email:me.email, role:me.role};
+    write(sessionStorage, TOKEN_KEY, token);
+  }catch(e){ auth.token = previous; throw e }
+}
+async function onCredential(res){
+  try{
+    await signIn(res.credential);
+    $("#masuk").close(); toast("Masuk sebagai " + ROLE_NAMES[auth.role]);
+    ui.dirty ? renderHeader() : render();
+  }catch(e){ $("#loginmsg").textContent = e.message }
+}
+function signOut(){
+  auth = {token:null, email:null, role:null};
+  sessionStorage.removeItem(TOKEN_KEY);
+  window.google?.accounts?.id?.disableAutoSelect();
+  ui.tab = "simulasi"; ui.draft = null; ui.dirty = false; ui.list = null;
+  render();
+}
+
+/* ---------- tampilan ---------- */
+function tabs(){ return !auth.role ? [] : auth.role === "super" ? ["simulasi","data","riwayat","pengguna"] : ["simulasi","data","riwayat"] }
+function renderHeader(){
+  $("#header").innerHTML = `<div><h1>Simulasi Biaya Pengujian</h1><small>Balai Besar POM di Jayapura · tarif PNBP</small></div>
+    <nav>${tabs().map(t => `<button data-act="tab" data-id="${t}" class="${ui.tab === t ? "on" : ""}">${TABS[t]}</button>`).join("")}</nav>
+    <div class="who">${auth.role ? `<span class="badge">${ROLE_NAMES[auth.role]}</span><span>${esc(auth.email)}</span><button class="btn sm" data-act="logout">Keluar</button>` : '<button class="btn sm" data-act="login">Masuk pengelola</button>'}</div>`;
+}
+function renderBanner(){
+  const parts = [];
+  if(!ONLINE) parts.push("<b>Mode contoh.</b> Belum tersambung ke server; perubahan hanya tersimpan di browser ini.");
+  if(ONLINE && ui.loadError && data) parts.push(`<b>Menampilkan tarif tersimpan${ui.staleAt ? " per " + new Date(ui.staleAt).toLocaleString("id-ID") : ""}.</b> ${esc(ui.loadError)} Tarif mungkin sudah berubah. <button class="btn sm" data-act="retry">Coba lagi</button>`);
+  $("#banner").innerHTML = parts.map(p => `<div class="banner">${p}</div>`).join("");
+}
+function render(){
+  if(!tabs().includes(ui.tab)) ui.tab = "simulasi";
+  renderHeader(); renderBanner();
+  const m = $("#main"); m.className = "";
+  if(!data){
+    m.className = "one";
+    m.innerHTML = `<section class="panel empty">${ui.loadError ? `${esc(ui.loadError)}<br><br><button class="btn solid" data-act="retry">Coba lagi</button>` : "Memuat daftar tarif…"}</section>`;
+    return;
+  }
+  ({simulasi:viewSim, data:viewData, riwayat:viewHistory, pengguna:viewUsers})[ui.tab]();
+}
+
+function catalog(isAdmin){
+  const kats = [...new Set(data.map(s => s.kategori))].sort();
+  return `<aside class="panel catalog"><div class="tools">
+    <input type="search" id="q" placeholder="Cari sampel atau parameter…" value="${esc(ui.q)}" aria-label="Cari">
+    <select id="kat" aria-label="Kategori"><option value="">Semua kategori</option>${kats.map(k => `<option ${k === ui.kat ? "selected" : ""}>${esc(k)}</option>`).join("")}</select>
+    ${isAdmin ? '<button class="btn solid" data-act="newSample">+ Tambah sampel</button>' : ""}
+  </div><div class="list" id="list"></div></aside>`;
+}
+function renderList(){
+  const q = ui.q.trim().toLowerCase();
+  const rows = data.filter(s => (!ui.kat || s.kategori === ui.kat) && (!q || [s.nama, s.catatan, ...s.params.flatMap(p => [p.nama, p.ket])].join(" ").toLowerCase().includes(q)));
+  const groups = new Map();
+  rows.forEach(s => groups.set(s.kategori, [...(groups.get(s.kategori) || []), s]));
+  $("#list").innerHTML = rows.length ? [...groups.keys()].sort().map(k => `<div class="cat">${esc(k)}</div>` + groups.get(k).map(s =>
+      `<button class="item ${s.id === ui.sel ? "on" : ""}" data-act="select" data-id="${esc(s.id)}">${esc(s.nama)}${missing(s) ? ' <span class="badge warn">tarif kosong</span>' : ""}<small>${s.catatan ? esc(s.catatan) + " · " : ""}<span class="num">${rp(sampleSum(s))}</span></small></button>`).join("")).join("")
+    : '<div class="empty">Tidak ada sampel yang cocok.</div>';
+}
+
+/* simulasi (Viewer) */
+function viewSim(){
+  $("#main").innerHTML = catalog(false) + '<section class="panel detail" id="detail"></section><aside class="slip" id="slip"></aside>';
+  renderList(); renderDetail(); renderSlip();
+}
+function renderDetail(){
+  const s = find(ui.sel), el = $("#detail");
+  if(!s){ el.innerHTML = `<div class="empty">${data.length ? "Pilih sampel di daftar." : "Daftar tarif belum diisi."}</div>`; return }
+  el.innerHTML = `<div class="head"><span class="badge">${esc(s.kategori)}</span><h2>${esc(s.nama)}</h2>${s.catatan ? `<div>${esc(s.catatan)}</div>` : ""}
+      <div class="req"><b>Syarat sampel</b><span>${esc(s.syarat || "Belum dicantumkan, hubungi laboratorium.")}</span></div></div>
+    ${s.params.length ? '<div class="pad">Centang parameter yang ingin diuji. <button class="btn sm" data-act="all">Pilih semua</button> <button class="btn sm" data-act="none">Kosongkan</button></div>' : '<div class="empty">Sampel ini belum punya parameter uji.</div>'}
+    ${s.params.map(p => `<div class="param ${ui.off[p.id] ? "off" : ""}"><label><input type="checkbox" data-param="${esc(p.id)}" ${ui.off[p.id] ? "" : "checked"}>
+      <span><b>${esc(p.nama)}</b>${p.ket ? `<span class="ket" style="display:block">${esc(p.ket)}</span>` : ""}
+        <span class="methods">${p.metode.map(x => `<span><span>${x.qty > 1 ? x.qty + " × " : ""}${esc(x.metode)}</span>${x.harga == null ? '<span class="badge warn">tarif belum diisi</span>' : `<span class="num">${rp(lineSum(x))}</span>`}</span>`).join("")}</span></span>
+      <span class="num">${rp(paramSum(p))}</span></label></div>`).join("")}
+    <div class="addbar"><div>Biaya per sampel<br><span class="num big">${rp(sampleSum(s, ui.off))}</span></div>
+      <label>Jumlah sampel<br><input type="number" id="qty" min="1" max="999" value="${ui.qty}"></label>
+      <button class="btn" data-act="add" ${s.params.some(p => !ui.off[p.id]) ? "" : "disabled"}>Tambah ke simulasi →</button></div>`;
+}
+function renderSlip(){
+  let total = 0, incomplete = false;
+  const lines = cart.map((c, i) => {
+    const s = find(c.sid); if(!s) return "";
+    const ps = s.params.filter(p => c.params.includes(p.id));
+    if(!ps.length) return "";
+    const one = ps.reduce((a,p) => a + paramSum(p), 0), sub = one * c.qty;
+    total += sub; incomplete ||= ps.some(p => p.metode.some(m => m.harga == null));
+    return `<div class="line"><div class="r"><b>${esc(s.nama)}</b><span class="num">${rp(sub)}</span></div>
+      ${s.catatan ? `<div style="font-size:12px">${esc(s.catatan)}</div>` : ""}
+      <details><summary>${c.qty} sampel × ${rp(one)} · ${ps.length} parameter</summary>${ps.map(p => `<div>• ${esc(p.nama)} (${rp(paramSum(p))})</div>`).join("")}</details>
+      <div class="printonly" style="font-size:12px">Parameter: ${ps.map(p => esc(p.nama)).join(", ")} · ${c.qty} sampel × ${rp(one)}</div>
+      <div style="font-size:12px;white-space:pre-line">Syarat per sampel: ${esc(s.syarat || "belum dicantumkan")}</div>
+      <div class="ctl"><input type="number" min="1" max="999" value="${c.qty}" data-cart="${i}" aria-label="Jumlah sampel"><button class="btn sm danger" data-act="rm" data-id="${i}">Hapus</button></div></div>`;
+  }).join("");
+  $("#slip").innerHTML = `<div class="top"><div class="printonly">Balai Besar POM di Jayapura · tarif PNBP</div><h2>Lembar estimasi</h2><div>${new Date().toLocaleDateString("id-ID",{day:"numeric",month:"long",year:"numeric"})}</div></div>
+    ${lines || '<div class="empty">Belum ada sampel. Pilih parameter lalu tekan “Tambah ke simulasi”.</div>'}
+    <div class="total"><span>Total estimasi</span><span class="num">${rp(total)}</span></div>
+    <div class="pad" style="font-size:12px;color:var(--muted)">${incomplete ? '<p><span class="badge warn">Belum lengkap</span> Ada tarif yang belum diisi, total bisa lebih besar.</p>' : ""}Simulasi mandiri, bukan tagihan resmi. Biaya final ditetapkan laboratorium.
+      <div class="noprint" style="display:flex;gap:8px;margin-top:10px"><button class="btn sm solid" data-act="print" ${lines ? "" : "disabled"}>Cetak / simpan PDF</button><button class="btn sm" data-act="clear" ${lines ? "" : "disabled"}>Kosongkan</button></div></div>`;
+}
+
+/* kelola data (Admin) */
+function viewData(){
+  if(!ui.draft){ const s = find(ui.sel) || data[0]; ui.sel = s?.id ?? null; ui.draft = s ? clone(s) : null; ui.dirty = false }
+  $("#main").className = "two";
+  $("#main").innerHTML = catalog(true) + '<section class="panel" id="editor"></section>';
+  renderList(); renderEditor();
+}
+function renderEditor(){
+  const d = ui.draft, el = $("#editor");
+  if(!d){
+    el.innerHTML = `<div class="empty">Belum ada data.${auth.role === "super" ? `<br><br><button class="btn solid" data-act="seed" data-busy>Isi dengan data awal (${SEED.length} paket)</button>` : " Minta Super Admin mengisi data awal, atau tambah sampel satu per satu."}</div>`;
+    return;
+  }
+  const isNew = !find(d.id);
+  const kats = [...new Set(data.map(s => s.kategori))].sort();
+  $("#methods").innerHTML = [...new Set(data.flatMap(s => s.params.flatMap(p => p.metode.map(m => m.metode))))].sort().map(m => `<option value="${esc(m)}">`).join("");
+  el.innerHTML = `<div class="head"><h2>${isNew ? "Sampel baru" : "Ubah sampel"}</h2></div>
+    <div class="grid2">
+      <label class="f">Nama sampel *<input type="text" maxlength="200" data-f="nama" value="${esc(d.nama)}"></label>
+      <label class="f">Kategori<input type="text" maxlength="80" data-f="kategori" list="kats" value="${esc(d.kategori)}"><datalist id="kats">${kats.map(k => `<option value="${esc(k)}">`).join("")}</datalist></label>
+      <label class="f wide">Keterangan / varian<input type="text" maxlength="300" data-f="catatan" value="${esc(d.catatan)}"></label>
+      <label class="f wide">Syarat berat dan jumlah sampel minimal<textarea rows="2" maxlength="1000" data-f="syarat">${esc(d.syarat)}</textarea></label>
+    </div>
+    ${d.params.map((p, i) => `<div class="pbox"><div class="ph">
+        <label class="f">Parameter uji *<input type="text" maxlength="200" data-p="${i}" data-f="nama" value="${esc(p.nama)}"></label>
+        <label class="f">Keterangan<input type="text" maxlength="500" data-p="${i}" data-f="ket" value="${esc(p.ket)}"></label>
+        <button class="btn sm danger" data-act="delParam" data-id="${i}">Hapus parameter</button></div>
+      <table><thead><tr><th>Metode (jenis PNBP)</th><th>Satuan</th><th>Harga satuan</th><th class="s" style="text-align:right">Subtotal</th><th></th></tr></thead><tbody>
+      ${p.metode.map((m, j) => `<tr><td><input type="text" maxlength="300" list="methods" data-p="${i}" data-m="${j}" data-f="metode" value="${esc(m.metode)}" title="${esc(m.metode)}" aria-label="Metode"></td>
+        <td class="q"><input type="number" min="1" max="999" data-p="${i}" data-m="${j}" data-f="qty" value="${m.qty}" aria-label="Satuan"></td>
+        <td class="h"><input type="number" min="0" class="${m.harga == null ? "missing" : ""}" data-p="${i}" data-m="${j}" data-f="harga" value="${m.harga ?? ""}" placeholder="belum ada" aria-label="Harga satuan"></td>
+        <td class="s num" id="sub-${i}-${j}">${rp(lineSum(m))}</td>
+        <td class="x"><button class="btn sm danger" data-act="delMethod" data-id="${i}.${j}" aria-label="Hapus metode">✕</button></td></tr>`).join("")}
+      </tbody></table><button class="btn sm" data-act="addMethod" data-id="${i}" style="margin-top:8px">+ Tambah metode</button></div>`).join("")}
+    <div style="padding:0 20px 16px"><button class="btn" data-act="addParam">+ Tambah parameter uji</button></div>
+    <div class="savebar"><div>Total paket: <b class="num" id="dtotal">${rp(sampleSum(d))}</b> <span class="badge warn" id="dflag" ${ui.dirty ? "" : "hidden"}>belum disimpan</span></div>
+      <div class="actions">
+        ${ONLINE ? "" : '<button class="btn sm" data-act="resetDemo">Atur ulang contoh</button>'}
+        ${isNew ? "" : '<button class="btn sm danger" data-act="delSample" data-busy>Hapus sampel</button>'}
+        <button class="btn sm" data-act="cancel">Batalkan</button>
+        <button class="btn solid" data-act="save" data-busy>Simpan</button></div></div>`;
+}
+function touch(){ ui.dirty = true; const f = $("#dflag"); if(f) f.hidden = false }
+
+/* riwayat dan pengguna */
+function listView(title, note, body){
+  $("#main").className = "one";
+  $("#main").innerHTML = `<section class="panel"><div class="head"><h2>${title}</h2><div>${note}</div></div><div class="pad">${body}</div></section>`;
+}
+async function loadList(tab, action){
+  ui.list = null; render();
+  await run(async () => { const rows = await api.call(action); if(ui.tab === tab){ ui.list = rows; render() } });
+}
+function viewHistory(){
+  listView("Riwayat perubahan", "100 perubahan terakhir, terbaru di atas.", !ui.list ? "Memuat…" : !ui.list.length ? "Belum ada perubahan." :
+    `<div class="scroll"><table class="log"><thead><tr><th>Waktu</th><th>Oleh</th><th>Aksi</th><th>Sampel</th><th>Rincian</th></tr></thead><tbody>${ui.list.map(r =>
+      `<tr><td>${esc(new Date(r.waktu).toLocaleString("id-ID"))}</td><td>${esc(r.email)}</td><td>${esc(r.aksi)}</td><td>${esc(r.sampel)}</td><td>${esc(r.rincian)}</td></tr>`).join("")}</tbody></table></div>`);
+}
+function viewUsers(){
+  listView("Pengguna & level akses", "Viewer tidak perlu didaftarkan. Daftar ini hanya untuk pengelola.", !ui.list ? "Memuat…" :
+    `<div class="scroll"><table class="log"><thead><tr><th>Email</th><th>Nama</th><th>Level</th><th>Status</th><th></th></tr></thead><tbody>${ui.list.map((u, i) => {
+      const locked = u.tetap || u.email === auth.email;
+      return `<tr><td>${esc(u.email)}</td><td>${esc(u.nama)}</td>
+        <td><select data-urole="${i}" aria-label="Level" ${locked ? "disabled" : ""}>${Object.entries(ROLE_NAMES).map(([k,n]) => `<option value="${k}" ${u.peran === k ? "selected" : ""}>${n}</option>`).join("")}</select></td>
+        <td><button class="btn sm ${u.aktif ? "" : "danger"}" data-act="toggleUser" data-id="${i}" data-busy ${locked ? "disabled" : ""}>${u.aktif ? "Aktif" : "Nonaktif"}</button></td>
+        <td>${locked ? "" : `<button class="btn sm danger" data-act="removeUser" data-id="${i}" data-busy>Hapus</button>`}</td></tr>`}).join("")}</tbody></table></div>
+    <form id="addUser" style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">
+      <input type="email" name="email" placeholder="Email Google" required style="flex:1;min-width:200px">
+      <input type="text" name="nama" placeholder="Nama" maxlength="100" style="flex:1;min-width:140px">
+      <select name="peran" style="width:auto">${Object.entries(ROLE_NAMES).map(([k,n]) => `<option value="${k}">${n}</option>`).join("")}</select>
+      <button class="btn solid" data-busy>Tambah pengguna</button></form>`);
+}
+function userCall(action, payload, message){
+  return run(async () => { ui.list = await api.call(action, payload); render(); toast(message) });
+}
+
+/* ---------- aksi ---------- */
+function newSample(){
+  ui.draft = {id:uid(), nama:"", kategori:"Produk pangan", catatan:"", syarat:"", versi:null,
+    params:[{id:uid(), nama:"Organoleptik", ket:"", metode:[{metode:"Organoleptik", qty:1, harga:null}]}]};
+  ui.sel = ui.draft.id; ui.dirty = true; viewData();
+}
+const ACT = {
+  login(){ openLogin() },
+  closeLogin(){ $("#masuk").close() },
+  demoLogin(role){ if(ONLINE) return; auth = {token:"contoh", email:role + "@contoh.id", role}; $("#masuk").close(); ui.dirty ? renderHeader() : render() },
+  logout(){ guard(signOut) },
+  retry(){ if(!data){ ui.loadError = null; render() } refresh() },
+  tab(id){ guard(() => { ui.tab = id; ui.list = null; if(id === "riwayat") loadList(id, "history"); else if(id === "pengguna") loadList(id, "users"); else render() }) },
+  select(id){
+    if(ui.tab === "data") return guard(() => { ui.sel = id; viewData() });
+    ui.sel = id; ui.off = {}; ui.qty = 1; renderList(); renderDetail();
+    if(innerWidth <= 760) $("#detail").scrollIntoView({behavior:"smooth"});
+  },
+  all(){ ui.off = {}; renderDetail() },
+  none(){ find(ui.sel).params.forEach(p => ui.off[p.id] = true); renderDetail() },
+  add(){
+    const s = find(ui.sel), params = s.params.filter(p => !ui.off[p.id]).map(p => p.id);
+    const same = cart.find(c => c.sid === s.id && c.params.join() === params.join());
+    if(same) same.qty = Math.min(999, same.qty + ui.qty); else cart.push({sid:s.id, params, qty:ui.qty});
+    saveCart(); renderSlip(); toast(s.nama + " ditambahkan ke lembar estimasi");
+  },
+  rm(i){ cart.splice(+i, 1); saveCart(); renderSlip() },
+  clear(){ ask("Kosongkan lembar estimasi?", () => { cart = []; saveCart(); renderSlip() }) },
+  print(){ window.print() },
+  newSample(){ guard(newSample) },
+  addParam(){ ui.draft.params.push({id:uid(), nama:"", ket:"", metode:[{metode:"", qty:1, harga:null}]}); ui.dirty = true; renderEditor() },
+  delParam(i){ ui.draft.params.splice(+i, 1); ui.dirty = true; renderEditor() },
+  addMethod(i){ ui.draft.params[+i].metode.push({metode:"", qty:1, harga:null}); ui.dirty = true; renderEditor() },
+  delMethod(k){ const [i,j] = k.split(".").map(Number); ui.draft.params[i].metode.splice(j, 1); ui.dirty = true; renderEditor() },
+  save(){
+    const d = ui.draft;
+    if(!d.nama.trim()) return toast("Nama sampel wajib diisi");
+    if(d.params.some(p => !p.nama.trim() || !p.metode.length || p.metode.some(m => !m.metode.trim()))) return toast("Setiap parameter butuh nama dan minimal satu metode");
+    d.kategori = d.kategori.trim() || "Lainnya";
+    run(async () => {
+      const res = await api.call("saveSample", {sample:d, versi:d.versi});
+      setData(res.samples); ui.sel = d.id; ui.draft = null; ui.dirty = false; ui.kat = ""; ui.q = "";
+      render(); toast("Tersimpan");
+    });
+  },
+  cancel(){ ui.dirty = false; ui.draft = null; if(!find(ui.sel)) ui.sel = data[0]?.id ?? null; viewData() },
+  delSample(){
+    const d = ui.draft;
+    ask(`Hapus sampel “${d.nama}”?`, () => run(async () => {
+      const res = await api.call("deleteSample", {id:d.id, versi:d.versi});
+      ui.draft = null; ui.dirty = false; setData(res.samples); render(); toast("Sampel dihapus");
+    }));
+  },
+  seed(){
+    ask(`Masukkan ${SEED.length} paket data awal ke Sheet?`, () => run(async () => {
+      const res = await api.call("seed", {samples:SEED});
+      ui.draft = null; setData(res.samples); render(); toast("Data awal terisi");
+    }));
+  },
+  resetDemo(){ ask("Hapus semua perubahan contoh di browser ini?", () => { localStorage.removeItem(DEMO_KEY); ui.draft = null; ui.dirty = false; refresh().then(render) }) },
+  toggleUser(i){ const u = ui.list[+i]; userCall("saveUser", {...u, aktif:!u.aktif}, "Status diperbarui") },
+  removeUser(i){ const u = ui.list[+i]; ask(`Hapus akses ${u.email}?`, () => userCall("removeUser", {email:u.email}, "Akses dihapus")) }
+};
+document.addEventListener("click", e => { const b = e.target.closest("[data-act]"); if(b && !b.disabled) ACT[b.dataset.act](b.dataset.id) });
+document.addEventListener("input", e => {
+  const t = e.target;
+  if(t.id === "q"){ ui.q = t.value; renderList() }
+  else if(t.id === "qty") ui.qty = Math.min(999, Math.max(1, parseInt(t.value) || 1));
+  else if(t.dataset.f && ui.draft){
+    const {p, m, f} = t.dataset, d = ui.draft;
+    const obj = m !== undefined ? d.params[p].metode[m] : p !== undefined ? d.params[p] : d;
+    if(f === "harga"){ obj[f] = t.value === "" ? null : Math.max(0, Math.round(+t.value)); t.classList.toggle("missing", obj.harga == null) }
+    else if(f === "qty") obj[f] = Math.min(999, Math.max(1, parseInt(t.value) || 1));
+    else obj[f] = t.value;
+    if(m !== undefined) $(`#sub-${p}-${m}`).textContent = rp(lineSum(obj));
+    $("#dtotal").textContent = rp(sampleSum(d)); touch();
+  }
+});
+document.addEventListener("change", e => {
+  const t = e.target;
+  if(t.id === "kat"){ ui.kat = t.value; renderList() }
+  else if(t.dataset.param){
+    const id = t.dataset.param;
+    if(t.checked) delete ui.off[id]; else ui.off[id] = true;
+    renderDetail(); [...document.querySelectorAll("[data-param]")].find(x => x.dataset.param === id)?.focus({preventScroll:true});
+  }
+  else if(t.dataset.cart){ cart[t.dataset.cart].qty = Math.min(999, Math.max(1, parseInt(t.value) || 1)); saveCart(); renderSlip() }
+  else if(t.dataset.urole){ const u = ui.list[t.dataset.urole]; userCall("saveUser", {...u, peran:t.value}, "Level diperbarui") }
+  else if(t.id === "qty") t.value = ui.qty;
+});
+document.addEventListener("submit", e => {
+  if(e.target.id !== "addUser") return;
+  e.preventDefault();
+  const f = new FormData(e.target), email = f.get("email").trim().toLowerCase();
+  if(ui.list.some(u => u.email === email)) return toast("Email itu sudah terdaftar");
+  userCall("saveUser", {email, nama:f.get("nama").trim(), peran:f.get("peran"), aktif:true}, "Pengguna ditambahkan");
+});
+addEventListener("beforeunload", e => { if(ui.dirty) e.preventDefault() });
+
+async function start(){
+  const cached = ONLINE && read(localStorage, CACHE_KEY);
+  if(cached){ data = cached.samples; ui.staleAt = cached.at; ui.sel = data[0]?.id ?? null }
+  render();
+  const token = ONLINE && read(sessionStorage, TOKEN_KEY);
+  await Promise.all([refresh(), token ? signIn(token).then(() => ui.dirty ? renderHeader() : render()).catch(() => sessionStorage.removeItem(TOKEN_KEY)) : null]);
+}
+start();
+</script>
+</body>
+</html>
