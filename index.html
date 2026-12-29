@@ -67,6 +67,7 @@ main.one{grid-template-columns:minmax(0,1000px)}
 .param{border-bottom:1px solid var(--line)}
 .param>label{display:grid;grid-template-columns:20px 1fr auto;gap:12px;padding:12px 20px;cursor:pointer;align-items:start}
 .param input{width:17px;height:17px;accent-color:var(--teal);margin:2px 0 0}
+.param input:disabled{cursor:not-allowed}
 .param.off{color:var(--muted);background:repeating-linear-gradient(135deg,transparent 0 9px,#eef1ec 9px 10px)}
 .ket{font-size:12px;color:var(--muted)}
 .methods{display:block;margin:4px 0 0;font-size:12.5px;color:var(--muted)}
@@ -225,6 +226,9 @@ const paramSum = p => p.metode.reduce((a,m) => a + lineSum(m), 0);
 const sampleSum = (s, off={}) => s.params.filter(p => !off[p.id]).reduce((a,p) => a + paramSum(p), 0);
 const missing = (s, off={}) => s.params.some(p => !off[p.id] && p.metode.some(m => m.harga == null));
 const saveCart = () => write(localStorage, CART_KEY, cart);
+/* Parameter wajib: selalu ikut diuji, tidak bisa dilepas di simulasi. */
+const wajib = p => /organolepti/i.test(p.nama);
+const isiLembar = (s, ids) => s.params.filter(p => wajib(p) || ids.includes(p.id));
 
 let toastTimer;
 function toast(m){ const t = $("#toast"); t.textContent = m; t.classList.add("show"); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 3200) }
@@ -412,9 +416,9 @@ function renderDetail(){
   if(!s){ el.innerHTML = `<div class="empty">${data.length ? "Pilih sampel di daftar." : "Daftar tarif belum diisi."}</div>`; return }
   el.innerHTML = `<div class="head"><span class="badge">${esc(s.kategori)}</span><h2>${esc(s.nama)}</h2>${s.catatan ? `<div>${esc(s.catatan)}</div>` : ""}
       <div class="req"><b>Syarat sampel</b><span>${esc(s.syarat || "Belum dicantumkan, hubungi laboratorium.")}</span></div></div>
-    ${s.params.length ? '<div class="pad">Centang parameter yang ingin diuji. <button class="btn sm" data-act="all">Pilih semua</button> <button class="btn sm" data-act="none">Kosongkan</button></div>' : '<div class="empty">Sampel ini belum punya parameter uji.</div>'}
-    ${s.params.map(p => `<div class="param ${ui.off[p.id] ? "off" : ""}"><label><input type="checkbox" data-param="${esc(p.id)}" ${ui.off[p.id] ? "" : "checked"}>
-      <span><b>${esc(p.nama)}</b>${p.ket ? `<span class="ket" style="display:block">${esc(p.ket)}</span>` : ""}
+    ${s.params.length ? '<div class="pad">Centang parameter yang ingin diuji.${s.params.some(wajib) ? " Organoleptik wajib diuji." : ""} <button class="btn sm" data-act="all">Pilih semua</button> <button class="btn sm" data-act="none">Kosongkan</button></div>' : '<div class="empty">Sampel ini belum punya parameter uji.</div>'}
+    ${s.params.map(p => `<div class="param ${ui.off[p.id] ? "off" : ""}"><label><input type="checkbox" data-param="${esc(p.id)}" ${ui.off[p.id] ? "" : "checked"} ${wajib(p) ? "disabled" : ""}>
+      <span><b>${esc(p.nama)}</b>${wajib(p) ? ' <span class="badge">wajib</span>' : ""}${p.ket ? `<span class="ket" style="display:block">${esc(p.ket)}</span>` : ""}
         <span class="methods">${p.metode.map(x => `<span><span>${x.qty > 1 ? x.qty + " × " : ""}${esc(x.metode)}</span>${x.harga == null ? '<span class="badge warn">tarif belum diisi</span>' : `<span class="num">${rp(lineSum(x))}</span>`}</span>`).join("")}</span></span>
       <span class="num">${rp(paramSum(p))}</span></label></div>`).join("")}
     <div class="addbar"><div>Biaya per sampel<br><span class="num big">${rp(sampleSum(s, ui.off))}</span></div>
@@ -427,7 +431,7 @@ function renderSlip(){
   const dipilih = [];
   const lines = cart.map((c, i) => {
     const s = find(c.sid); if(!s) return "";
-    const ps = s.params.filter(p => c.params.includes(p.id));
+    const ps = isiLembar(s, c.params);
     if(!ps.length) return "";
     const one = ps.reduce((a,p) => a + paramSum(p), 0), sub = one * c.qty;
     total += sub; incomplete ||= ps.some(p => p.metode.some(m => m.harga == null));
@@ -562,10 +566,10 @@ const ACT = {
     if(innerWidth <= 760) $("#detail").scrollIntoView({behavior:"smooth"});
   },
   all(){ ui.off = {}; renderDetail() },
-  none(){ find(ui.sel).params.forEach(p => ui.off[p.id] = true); renderDetail() },
+  none(){ find(ui.sel).params.forEach(p => { if(!wajib(p)) ui.off[p.id] = true }); renderDetail() },
   add(){
     const s = find(ui.sel), params = s.params.filter(p => !ui.off[p.id]).map(p => p.id);
-    const same = cart.find(c => c.sid === s.id && c.params.join() === params.join());
+    const same = cart.find(c => c.sid === s.id && isiLembar(s, c.params).map(p => p.id).join() === params.join());
     if(same) same.qty = Math.min(999, same.qty + ui.qty); else cart.push({sid:s.id, params, qty:ui.qty});
     saveCart(); renderSlip(); toast(s.nama + " ditambahkan ke lembar estimasi");
   },
