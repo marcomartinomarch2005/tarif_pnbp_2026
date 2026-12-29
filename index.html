@@ -645,7 +645,7 @@ addEventListener("scroll", e => { if(saran.input && e.target !== saran.el) posis
 addEventListener("resize", () => { if(saran.input) posisiSaran() });
 
 /* ---------- catatan pemakaian: tanpa nama, email, atau alamat IP ---------- */
-const NAMA_KEJADIAN = {buka:"Halaman dibuka", hitung:"Sampel ditambahkan", cetak:"Cetak / PDF", wa:"Kirim ke WA", galat:"Galat"};
+const NAMA_KEJADIAN = {buka:"Halaman dibuka", hitung:"Sampel ditambahkan", cetak:"Cetak / PDF", wa:"Kirim ke WA", galat:"Error"};
 function idKunjungan(){
   let id = read(sessionStorage, "tarif-kunjungan");
   if(!id){ id = Math.random().toString(36).slice(2, 12).padEnd(10, "0"); write(sessionStorage, "tarif-kunjungan", id) }
@@ -694,7 +694,7 @@ function rekap(rows){
   const kunjungan = unik(rows), berhitung = unik(jenis("hitung"));
   return {
     angka:[["Kunjungan", kunjungan], ["Kunjungan yang membuat simulasi", berhitung + (kunjungan ? ` (${Math.round(berhitung / kunjungan * 100)}%)` : "")],
-      ["Sampel ditambahkan ke lembar", jenis("hitung").length], ["Cetak / simpan PDF", jenis("cetak").length], ["Klik kirim WA", jenis("wa").length], ["Galat", jenis("galat").length]],
+      ["Sampel ditambahkan ke lembar", jenis("hitung").length], ["Cetak / simpan PDF", jenis("cetak").length], ["Klik kirim WA", jenis("wa").length], ["Error", jenis("galat").length]],
     perangkat:kelompok(rows, r => r.perangkat || "?").map(([k, x]) => [k, unik(x)]),
     harian:kelompok(rows, hari).sort((a,b) => a[0].localeCompare(b[0])).map(([t, x]) => [t, unik(x), ...["hitung","cetak","wa","galat"].map(k => x.filter(r => r.kejadian === k).length)]),
     sampel:kelompok(jenis("hitung"), r => r.sampel).map(([s, x]) => [s, x.length, x.reduce((a,r) => a + (r.jumlah || 0), 0)]).sort((a,b) => b[1] - a[1]),
@@ -712,10 +712,10 @@ function viewLaporan(){
       ${h.terpotong ? "<p>Catatan terlalu banyak: hanya 5000 terbaru yang dihitung. Persempit periodenya.</p>" : ""}
       <div class="angka">${k.angka.map(([n, v]) => `<div><b>${esc(v)}</b>${n}</div>`).join("")}</div>
       ${h.rows.length ? "" : "<p>Belum ada pemakaian yang tercatat pada periode ini.</p>"}
-      ${tabelLaporan("Per hari", ["Tanggal","Kunjungan","Sampel ditambahkan","Cetak","Klik WA","Galat"], k.harian)}
+      ${tabelLaporan("Per hari", ["Tanggal","Kunjungan","Sampel ditambahkan","Cetak","Klik WA","Error"], k.harian)}
       ${tabelLaporan("Sampel paling sering dihitung", ["Sampel","Kali ditambahkan","Jumlah sampel"], k.sampel)}
       ${tabelLaporan("Perangkat", ["Perangkat","Kunjungan"], k.perangkat)}
-      ${tabelLaporan("Galat terakhir", ["Waktu (WIT)","Perangkat","Pesan"], k.galat)}`;
+      ${tabelLaporan("Error terakhir", ["Waktu (WIT)","Perangkat","Pesan"], k.galat)}`;
   }
   listView("Laporan pemakaian", "Tanpa nama, email, atau alamat IP. Pengelola yang sedang masuk tidak dihitung. Waktu Jayapura (WIT).",
     `<div class="laporan"><div class="periode noprint">
