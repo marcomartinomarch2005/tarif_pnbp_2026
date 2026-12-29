@@ -27,6 +27,8 @@ h1,h2{font-family:var(--display);font-weight:600;margin:0;letter-spacing:.01em}
 .btn.solid:hover{background:var(--teal-2)}
 .btn.sm{padding:3px 9px;font-size:12px}
 .btn.danger{border-color:var(--danger);color:var(--danger)}
+.btn.wa{width:100%;background:#0b6e4f;border-color:#0b6e4f;color:#fff}
+.btn.wa:hover{background:#09593f}
 .btn:disabled{opacity:.4;cursor:not-allowed}
 body.busy{cursor:progress}
 body.busy [data-busy]{pointer-events:none;opacity:.5}
@@ -476,7 +478,7 @@ function renderSlip(){
     ${dipilih.length ? `<div class="waktu"><label class="noprint">Sampel diterima lab (setelah bayar)<br><input type="date" id="mulai" value="${esc(ui.mulai || hariIni())}"></label>
       <label class="noprint"><input type="checkbox" id="dak" ${ui.dak ? "checked" : ""}> Sampel DAK</label><div id="hasilwaktu"></div></div>` : ""}
     <div class="pad" style="font-size:12px;color:var(--muted)">${incomplete ? '<p><span class="badge warn">Belum lengkap</span> Ada tarif yang belum diisi, total bisa lebih besar.</p>' : ""}Simulasi mandiri, bukan tagihan resmi. Biaya final ditetapkan laboratorium.<span class="noprint"> Pemakaian halaman dicatat tanpa nama, email, atau alamat IP.</span>
-      <div class="noprint" style="display:flex;gap:8px;margin-top:10px"><button class="btn sm solid" data-act="print" ${lines ? "" : "disabled"}>Cetak / simpan PDF</button><button class="btn sm" data-act="clear" ${lines ? "" : "disabled"}>Kosongkan</button></div></div>`;
+      <div class="noprint" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px"><button class="btn wa" data-act="wa" ${lines ? "" : "disabled"}>Kirim ke WhatsApp ULPK</button><button class="btn sm solid" data-act="print" ${lines ? "" : "disabled"}>Cetak / simpan PDF</button><button class="btn sm" data-act="clear" ${lines ? "" : "disabled"}>Kosongkan</button></div></div>`;
   renderWaktu(dipilih);
 }
 const hariIni = () => new Date().toLocaleDateString("en-CA", {timeZone:ZONA});
@@ -495,6 +497,24 @@ function renderWaktu(lines = barisLembar){
     <div><small>Sampel diterima ${tgl(mulai)}</small><br>Selesai diuji: <b>${tgl(selesai)}</b><br>Sertifikat / laporan: <b>${tgl(tambahHariKerja(selesai, 1))}</b> s.d. <b>${tgl(tambahHariKerja(selesai, 2))}</b></div>
     ${r.tms ? `<div>Bila tidak memenuhi syarat (TMS): ${LAMA.mikroTMS} hari kerja, selesai diuji ${tgl(tambahHariKerja(mulai, LAMA.mikroTMS))}.</div>` : ""}
     <small>Sabtu, Minggu, 1 Jan, 1 Mei, 1 Jun, 17 Agu, dan 25 Des dilewati; libur keagamaan dan cuti bersama belum dihitung. Sumber: SK Standar Pelayanan HK.02.02.62B.05.26.80 Tahun 2026.</small>`;
+}
+
+/* Nomor WhatsApp ULPK menurut SK Standar Pelayanan 2026 (0822-1772-7111), ditulis dengan kode negara. */
+const WA_ULPK = "6282217727111";
+/* Isi pesan yang sudah terisi di WhatsApp. Pengunjung sendiri yang menekan kirim. */
+function pesanWA(lines, dak){
+  let total = 0;
+  const rinci = lines.map((l, i) => {
+    const one = l.ps.reduce((a,p) => a + paramSum(p), 0), sub = one * l.qty;
+    total += sub;
+    return `${i + 1}. *${l.s.nama}*${l.s.catatan ? ` (${l.s.catatan})` : ""}\n   ${l.qty} sampel × ${rp(one)} = ${rp(sub)}\n   Parameter: ${l.ps.map(p => p.nama).join(", ")}`;
+  });
+  const belum = lines.some(l => l.ps.some(p => p.metode.some(m => m.harga == null)));
+  return ["Halo ULPK Balai Besar POM di Jayapura, saya ingin bertanya tentang pengujian sampel berikut.", "",
+    ...rinci, "",
+    `*Total estimasi: ${rp(total)}*${belum ? " (ada tarif yang belum diisi)" : ""}`,
+    `Perkiraan lama uji, paling lama: ${lamaLembar(lines, dak).hari} hari kerja${dak ? " (sampel DAK)" : ""}`, "",
+    "_Hasil simulasi mandiri, bukan tagihan resmi._"].join("\n");
 }
 
 /* kelola data (Admin) */
@@ -782,6 +802,7 @@ const ACT = {
   rm(i){ cart.splice(+i, 1); saveCart(); renderSlip() },
   clear(){ ask("Kosongkan lembar estimasi?", () => { cart = []; saveCart(); renderSlip() }) },
   print(){ window.print() },
+  wa(){ if(barisLembar.length) window.open(`https://wa.me/${WA_ULPK}?text=${encodeURIComponent(pesanWA(barisLembar, ui.dak))}`, "_blank", "noopener") },
   lapTampil(){
     if(!ui.periode.dari || !ui.periode.sampai || ui.periode.dari > ui.periode.sampai) return toast("Periode belum benar");
     loadLaporan();
