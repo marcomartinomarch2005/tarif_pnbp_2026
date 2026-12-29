@@ -16,9 +16,10 @@ var SHEETS = {
   sampel: ['id', 'nama', 'kategori', 'catatan', 'syarat', 'versi'],
   metode: ['sampel_id', 'param_id', 'parameter', 'keterangan', 'metode', 'satuan', 'harga'],
   pengguna: ['email', 'nama', 'peran', 'aktif'],
-  riwayat: ['waktu', 'email', 'aksi', 'sampel', 'rincian']
+  riwayat: ['waktu', 'email', 'aksi', 'sampel', 'rincian'],
+  tarif: ['kode', 'nama', 'satuan', 'harga', 'kata_kunci']
 };
-var CACHE_KEY = 'data-publik';
+var CACHE_KEY = 'data-publik-2';
 var CACHE_DETIK = 300;
 
 /* ---------- permintaan ---------- */
@@ -30,7 +31,7 @@ function doGet() {
     if (hit) return json_({ ok: true, data: JSON.parse(hit) });
     // Baca di bawah kunci supaya tidak menangkap data yang sedang setengah ditulis.
     var data = withLock_(function () {
-      var fresh = { samples: readSamples_() };
+      var fresh = { samples: readSamples_(), tarif: readTarif_() };
       try { cache.put(CACHE_KEY, JSON.stringify(fresh), CACHE_DETIK); } catch (err) { /* lebih dari 100 KB: tanpa cache */ }
       return fresh;
     });
@@ -177,6 +178,22 @@ function readSamples_() {
       id: String(s.id), nama: String(s.nama), kategori: String(s.kategori), catatan: String(s.catatan),
       syarat: String(s.syarat), versi: angka_(s.versi) || 0, params: perSampel[s.id] || []
     };
+  });
+}
+
+/**
+ * Daftar tarif untuk saran isian pengelola, dibaca dari tab "tarif" (boleh diubah langsung di Sheet).
+ * Tab yang belum ada atau kosong diisi dari TARIF_AWAL di bawah.
+ * Mengubah tarif di sini TIDAK mengubah harga sampel yang sudah tersimpan.
+ */
+function readTarif_() {
+  if (sheet_('tarif').getLastRow() < 2) {
+    writeRows_('tarif', TARIF_AWAL.map(function (r) {
+      return { kode: r[0], nama: r[1], satuan: r[2], harga: r[3], kata_kunci: r[4] };
+    }));
+  }
+  return readRows_('tarif').filter(function (r) { return String(r.nama) !== ''; }).map(function (r) {
+    return { kode: String(r.kode), nama: String(r.nama), satuan: String(r.satuan), harga: angka_(r.harga), kata_kunci: String(r.kata_kunci) };
   });
 }
 
@@ -444,6 +461,117 @@ function json_(obj) {
 /** Jalankan sekali dari editor Apps Script untuk membuat sheet dan memberi izin. */
 function siapkan() {
   Object.keys(SHEETS).forEach(sheet_);
+  readTarif_();
   UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?id_token=cek', { muteHttpExceptions: true });
   Logger.log('Siap. Pemilik (Super Admin): ' + pemilik_());
 }
+
+/* ---------- isi awal tab tarif: Keputusan Kepala BPOM Nomor 489 Tahun 2024 ---------- */
+
+var TARIF_AWAL = [
+  ["I.1", "Uji organoleptik/makroskopik/mikroskopik/keseragaman bobot dan uji fisika sejenis", "Per Pengujian", 31257, "organoleptik/makroskopik/mikroskopik/keseragaman bobot/ uji zat larut dalam air/ benda asing/bagian yang tidak larut air/uji suhu lebur/jarak lebur dengan pipa kapiler /uji bobot jenis/uji suhu beku/ uji isi minimum/uji partikel logam (dalam salep mata)/uji bobot tuntas/uji volume terpindahkan/uji kejernihan larutan/uji penetapan volume injeksi dalam wadah/uji rotasi optik/uji kekentalan"],
+  ["I.2", "Gravimetri (termasuk penetapan susut pengeringan)", "Per Pengujian", 164944, ""],
+  ["I.3", "Destruksi kering (kadar abu/sisa pemijaran)", "Per Pengujian", 191319, ""],
+  ["I.4", "Destruksi basah dengan microwave", "Per Pengujian", 249806, ""],
+  ["I.5", "Uji suhu lebur/jarak lebur dengan thermal analyzer (DSC)", "Per Pengujian", 333358, ""],
+  ["I.6", "Uji indeks bias/Uji jarak destilasi", "Per Pengujian", 190671, ""],
+  ["I.7", "Uji pH dengan kertas lakmus/indikator universal", "Per Pengujian", 39390, ""],
+  ["I.8", "Uji pH dengan pH meter", "Per Pengujian", 113278, ""],
+  ["I.9", "Ekstraksi cair-cair/Ekstraksi padat-cair (SPE)", "Per Pengujian", 392015, ""],
+  ["I.10", "Ekstraksi padat-cair dengan immunoaffinity column", "Per Pengujian", 989143, ""],
+  ["I.11", "Destilasi", "Per Pengujian", 231883, ""],
+  ["I.12", "Uji CO2/aktivitas air", "Per Pengujian", 66704, ""],
+  ["II.1", "Uji reaksi warna", "Per Senyawa", 90190, ""],
+  ["II.2", "Reaksi hidrolisis dengan enzimatik/asam/basa", "Per Pengujian", 170691, ""],
+  ["II.3", "Uji batas logam berat", "Per Pengujian", 195627, ""],
+  ["II.4", "Titrimetri, kecuali argentometri", "Per Pengujian", 301265, ""],
+  ["II.5", "Titrasi argentometri", "Per Pengujian", 1220325, ""],
+  ["II.6", "Titrimetri dengan potensiometer (kecuali argentometri)", "Per Pengujian", 472360, ""],
+  ["II.7", "Titrasi argentometri dengan potensiometer", "Per Pengujian", 1472360, ""],
+  ["II.8", "Uji spektrofotometri Serapan Atom Flame/Flameless (1-3 senyawa/elemen)", "Per Pengujian", 682236, "AAS SSA"],
+  ["II.9", "Uji spektrofotometri Serapan Atom Flame/Flameless (4 senyawa/elemen atau lebih)", "Per Pengujian", 940875, "AAS SSA"],
+  ["II.10", "Uji spektrofotometri Serapan Atom dengan Hydride Vapor Generator", "Per Pengujian", 1193917, "AAS SSA HVG"],
+  ["II.11", "Uji spektrofotometri UV-Vis/Infra merah", "Per Pengujian", 731992, "UV-Vis IR"],
+  ["II.12", "Uji Inductively Coupled Plasma - Optical Emission Spectrometry (ICPOES)/ Inductively Coupled Plasma Mass Spectrometry (ICP-MS) (1-3 elemen)", "Per Pengujian", 1776900, "ICP ICPMS ICPOES"],
+  ["II.13", "Uji Inductively Coupled Plasma - Optical Emission Spectrometry (ICPOES)/ Inductively Coupled Plasma Mass Spectrometry (ICP-MS) (4 senyawa/elemen atau lebih)", "Per Pengujian", 2217219, "ICP ICPMS ICPOES"],
+  ["II.14", "Uji raksa dengan merkuri analyzer", "Per Senyawa", 421202, "Hg merkuri"],
+  ["II.15", "Uji kadar air secara titrasi", "Per Pengujian", 354008, "Karl Fischer"],
+  ["III.1", "Uji kromatografi kertas", "Per Pengujian", 183243, ""],
+  ["III.2", "Uji kromatografi lapis tipis", "Per Pengujian", 389738, "KLT TLC"],
+  ["III.3", "Uji kromatografi lapis tipis dengan densitometer", "Per Pengujian", 735895, "KLT TLC densitometri"],
+  ["III.4", "Uji kromatografi gas (1-3 senyawa)", "Per Pengujian", 853814, "KG GC"],
+  ["III.5", "Uji kromatografi gas (4 senyawa atau lebih)", "Per Pengujian", 993121, "KG GC"],
+  ["III.6", "Uji kromatografi gas dengan derivatisasi", "Per Pengujian", 955967, "KG GC"],
+  ["III.7", "Uji kromatografi gas dengan spektrometri massa atau kromatografi gas dengan tandem spektrometri massa (GCMS/GCMS-MS) (1-3 senyawa)", "Per Pengujian", 2685703, "GCMS GC-MS"],
+  ["III.8", "Uji kromatografi gas dengan spektrometri massa atau kromatografi gas dengan tandem spektrometri massa (GCMS/GCMS-MS) (4 senyawa atau lebih)", "Per Pengujian", 3216483, "GCMS GC-MS"],
+  ["III.9", "Uji kromatografi gas dengan spektrometri massa atau kromatografi gas dengan tandem spektrometri massa (GCMS/GCMS-MS) dengan derivatisasi", "Per Pengujian", 3164713, "GCMS GC-MS"],
+  ["III.10", "Uji kromatografi gas dengan spektrometri massa (GCMS-MS) Khusus untuk pengujian Dioksin (PCDDs, PCDFs, PCBs)", "Per Pengujian", 8385699, "GCMS dioksin"],
+  ["III.11", "Uji kromatografi cair kinerja tinggi/UPLC/Kromatografi Ion (1-3 senyawa)", "Per Pengujian", 851297, "KCKT HPLC UPLC"],
+  ["III.12", "Uji kromatografi cair kinerja tinggi/UPLC/Kromatografi Ion (4 senyawa atau lebih)", "Per Pengujian", 901297, "KCKT HPLC UPLC"],
+  ["III.13", "Uji kromatografi cair kinerja tinggi/UPLC/Kromatografi Ion dengan derivatisasi", "Per Pengujian", 921297, "KCKT HPLC UPLC"],
+  ["III.14", "Uji kromatografi cair kinerja tinggi dengan spektrometri massa (LCMS) atau kromatografi cair kinerja tinggi dengan tandem spektrometri massa (LC-MS/MS) (1-3 senyawa)", "Per Pengujian", 2249552, "LCMS LC-MSMS"],
+  ["III.15", "Uji kromatografi cair kinerja tinggi dengan spektrometri massa (LCMS) dan kromatografi cair kinerja tinggi dengan tandem spektrometri massa (LC-MS/MS) (4 senyawa atau lebih)", "Per Pengujian", 2508549, "LCMS LC-MSMS"],
+  ["III.16", "Uji kromatografi cair kinerja tinggi dengan spektrometri massa (LCMS) atau kromatografi cair kinerja tinggi dengan tandem spektrometri massa (LC-MS/MS) dengan derivatisasi", "Per Pengujian", 2528549, "LCMS LC-MSMS"],
+  ["III.17", "Uji kromatografi cair dengan spektrometri massa - High Resolution (LC-HRMS)", "Per Pengujian", 4301114, "LCHRMS"],
+  ["III.18", "Uji Enzym Linked Immunosorbent Assay (ELISA) (1-3 sampel)", "Per Pengujian", 1033041, ""],
+  ["III.19", "Uji Enzym Linked Immunosorbent Assay (ELISA) (4 sampel atau lebih)", "Per Pengujian", 1258041, ""],
+  ["III.20", "Uji disolusi menggunakan metode spektrofotometri", "Per Pengujian", 1003574, ""],
+  ["III.21", "Uji disolusi menggunakan metode kromatografi cair kinerja tinggi", "Per Pengujian", 1550055, ""],
+  ["III.22", "Uji keseragaman kandungan menggunakan metode spektrofotometri", "Per Pengujian", 869409, ""],
+  ["III.23", "Uji keseragaman kandungan menggunakan metode kromatografi cair kinerja tinggi", "Per Pengujian", 1342353, ""],
+  ["III.24", "Uji rokok", "Per Pengujian", 2560849, ""],
+  ["IV.1", "Uji penetapan kadar menggunakan metode spektrofotometri (baku pembanding internasional)", "Per Pengujian", 1036679, ""],
+  ["IV.2", "Uji penetapan kadar menggunakan metode kromatografi cair kinerja tinggi (baku pembanding internasional)", "Per Pengujian", 2646040, ""],
+  ["IV.3", "Uji keseragaman kandungan menggunakan metode spektrofotometri (baku pembanding internasional)", "Per Pengujian", 1333632, ""],
+  ["IV.4", "Uji keseragaman kandungan menggunakan metode kromatografi cair kinerja tinggi (baku pembanding internasional)", "Per Pengujian", 3666765, ""],
+  ["IV.5", "Uji disolusi menggunakan metode spektrofotometri (baku pembanding internasional)", "Per Pengujian", 2281137, ""],
+  ["IV.6", "Uji disolusi menggunakan metode kromatografi cair kinerja tinggi (baku pembanding internasional)", "Per Pengujian", 3358775, ""],
+  ["IV.7", "Uji Cemaran (baku pembanding internasional)", "Per Pengujian", 4300860, ""],
+  ["V.1", "Uji potensi antibiotik", "Per Pengujian", 732518, ""],
+  ["V.2", "Uji sterilitas", "Per Pengujian", 1763243, ""],
+  ["V.3", "Uji cemaran mikroba metode kualitatif produk non pangan (obat, suplemen Kesehatan, OBA (Obat Bahan Alam), obat kuasi, dan kosmetik)", "Per Pengujian", 694576, ""],
+  ["V.4", "Uji cemaran mikroba metode kuantitatif/semi kuantitatif produk non pangan (obat, suplemen kesehatan, OBA (Obat Bahan Alam), obat kuasi, dan kosmetik)", "Per Pengujian", 518980, ""],
+  ["V.5", "Uji cemaran mikroba metode kualitatif produk pangan (1-3x pengujian)", "Per Pengujian", 728741, ""],
+  ["V.6", "Uji cemaran mikroba metode kualitatif produk pangan (4x pengujian atau lebih)", "1-4 Sampel per Parameter Uji", 1642350, ""],
+  ["V.7", "Uji cemaran mikroba metode kuantitatif/semi kuantitatif produk pangan (1-3x pengujian)", "5-10 Sampel per Parameter Uji", 669480, ""],
+  ["V.8", "Uji cemaran mikroba metode kuantitatif/semi kuantitatif produk pangan (4x pengujian atau lebih)", "1-4 Sampel per Parameter Uji", 1154627, ""],
+  ["VI.1", "Uji potensi vaksin Poliomyelitis Oral (OPV)", "Per Pengujian", 5304417, ""],
+  ["VI.2", "Uji potensi dan stabilitas vaksin Poliomyelitis Oral (OPV)", "Per Pengujian", 7653870, ""],
+  ["VI.3", "Uji potensi vaksin Poliomyelitis Terinaktivasi (IPV)", "Per Pengujian", 3625108, ""],
+  ["VI.4", "Uji potensi vaksin campak", "Per Pengujian", 5650223, ""],
+  ["VI.5", "Uji potensi dan stabilitas vaksin campak", "Per Pengujian", 7034958, ""],
+  ["VI.6", "Uji potensi vaksin Bacillus Calmette Guerin (BCG)", "Per Pengujian", 2222867, ""],
+  ["VI.7", "Uji potensi dan stabilitas vaksin BCG", "Per Pengujian", 3022233, ""],
+  ["VI.8", "Uji opasitas vaksin BCG", "Per Pengujian", 274245, ""],
+  ["VI.9", "Uji identifikasi vaksin BCG dengan pewarnaan", "Per Pengujian", 227031, ""],
+  ["VI.10", "Uji identifikasi vaksin BCG dengan metode Polymerase Chain Reaction (PCR) multipleks", "Per Pengujian", 1720342, ""],
+  ["VI.11", "Uji potensi vaksin pertusis/rabies", "Per Pengujian", 8045065, ""],
+  ["VI.12", "Uji potensi vaksin tetanus", "Per Pengujian", 7941449, ""],
+  ["VI.13", "Uji potensi vaksin difteri", "Per Pengujian", 10105276, ""],
+  ["VI.14", "Uji identifikasi vaksin difteri/tetanus dengan metode flokulasi", "Per Pengujian", 704208, ""],
+  ["VI.15", "Uji identifikasi toksoid Tetanus/ toksoid Difteri dengan metode ELISA", "Per Pengujian", 3219239, ""],
+  ["VI.16", "Uji potensi vaksin Hepatitis B secara in vivo", "Per Pengujian", 36981491, ""],
+  ["VI.17", "Uji potensi vaksin Hepatitis B secara in vitro", "Per Pengujian", 3947820, ""],
+  ["VI.18", "Uji potensi anti serum Tetanus/anti serum Difteri", "Per Pengujian", 2173954, ""],
+  ["VI.19", "Uji potensi vaksin HIB (Haemophyllus Influenzae tipe B) dengan metode (High Performance Anion Exchange Chromatography with Pulsed Amperometric Detection) (HPAEC-PAD)", "Per Pengujian", 5471248, ""],
+  ["VI.20", "Uji potensi vaksin Influenza", "Per Pengujian", 2974632, ""],
+  ["VI.21", "Uji potensi vaksin Varicella/ Japaneses encephalitis (JE)", "Per Pengujian", 7613946, ""],
+  ["VI.22", "Uji Penetapan Kandungan Antigen Meningokokus ACYW secara Roket Imunoelektroforesis", "Per Pengujian", 25908216, ""],
+  ["VI.23", "Uji potensi vaksin secara in vitro", "Per Pengujian", 4860523, ""],
+  ["VI.24", "Uji potensi vaksin secara in vivo", "Per Pengujian", 8695770, ""],
+  ["VI.25", "Uji pirogenitas", "Per Pengujian", 5829868, ""],
+  ["VI.26", "Uji iritasi kulit", "Per Pengujian", 4387701, ""],
+  ["VI.27", "Uji iritasi mata", "Per Pengujian", 3601756, ""],
+  ["VI.28", "Uji toksisitas khas vaksin pertusis (Mouse Weight Gain Test/MWGT", "Per Pengujian", 3658441, ""],
+  ["VI.29", "Uji toksisitas khas Difteri Tetanus;", "Per Pengujian", 4282921, ""],
+  ["VI.30", "Uji toksisitas khas tetanus", "Per Pengujian", 3615463, ""],
+  ["VI.31", "Uji injeksi sistematik", "Per Pengujian", 2479845, ""],
+  ["VI.32", "Uji endotoksin bakteri (kuantitatif)", "Per Pengujian", 9775089, ""],
+  ["VI.33", "Uji endotoksin bakteri (semi kuantitatif)", "Per Pengujian", 5820596, ""],
+  ["VI.34", "Uji mikrobakterium vaksin BCG", "Per Pengujian", 5120139, ""],
+  ["VI.35", "Pembacaan ulang preparat Neurovirulence Test (NVT) (second reading) tipe 3", "Per Pengujian", 2210490, ""],
+  ["VI.36", "Pembacaan ulang preparat NVT (second reading) tipe 1 atau 2", "Per Pengujian", 1645737, ""],
+  ["VII.1", "Uji Screening Genetic Modified Organism (GMO)", "Per Sampel", 4578009, ""],
+  ["VII.2", "Uji identifikasi DNA spesifik spesies pada produk olahan kompleks Realtime PCR", "Per Sampel", 4578009, ""],
+  ["VII.3", "Uji identifikasi DNA spesifik spesies pada produk olahan sederhana Realtime PCR", "Per Sampel", 1877952, ""]
+];

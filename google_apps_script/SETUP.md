@@ -12,7 +12,7 @@ Urutannya penting: Client ID butuh alamat halaman, dan halaman butuh URL server.
 1. Buka [sheets.google.com](https://sheets.google.com), buat spreadsheet kosong, beri nama mis. `tarif_pnbp`.
 2. Catat **Sheet ID** dari alamatnya: `docs.google.com/spreadsheets/d/`**`SHEET_ID`**`/edit`.
 
-Tab `sampel`, `metode`, `pengguna`, dan `riwayat` dibuat otomatis. Jangan dibuat manual.
+Tab `sampel`, `metode`, `pengguna`, `riwayat`, dan `tarif` dibuat otomatis. Jangan dibuat manual.
 
 Akun yang memasang script menjadi **pemilik**: selalu Super Admin dan tidak bisa dihapus.
 
@@ -78,6 +78,11 @@ dan jangan mengunggah Excel lewat tombol upload di situs GitHub (tidak terkena `
 - **Mengedit Sheet langsung** bisa, tetapi tidak tercatat di riwayat, tampil di halaman paling
   lambat 5 menit kemudian, dan kolom `harga` harus berisi angka (bukan rumus).
   Jangan mengubah kolom `id`, `sampel_id`, `param_id`, dan `versi`.
+- **Daftar tarif (tab `tarif`)** dipakai untuk saran isian pengelola: 105 tarif Keputusan Kepala
+  BPOM Nomor 489 Tahun 2024, terisi otomatis. Boleh diubah, ditambah, atau dihapus barisnya;
+  kolom `kata_kunci` berisi singkatan untuk pencarian. Mengubah tarif di sini **tidak** mengubah
+  harga sampel yang sudah tersimpan, hanya memunculkan peringatan di formulir bila berbeda.
+  Menghapus semua baris data mengisinya kembali seperti semula.
 - **Mengubah `Code.gs`**: setelah menempel versi baru, **Deploy → Manage deployments → ikon
   pensil → New version → Deploy**. Tanpa ini yang berjalan masih versi lama.
 
