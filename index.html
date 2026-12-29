@@ -88,6 +88,12 @@ main.one{grid-template-columns:minmax(0,1000px)}
 .total{padding:14px 16px;border-top:3px double var(--ink);display:flex;justify-content:space-between;align-items:baseline}
 .total .num{font-size:22px;font-weight:700}
 .pad{padding:14px 16px}
+.waktu{padding:14px 16px;border-bottom:1px solid var(--line);display:grid;gap:8px}
+.waktu .big{font:600 22px var(--display)}
+.waktu input[type=date]{background:#fff;border:1px solid var(--line);border-radius:3px;padding:5px 8px}
+.waktu small{color:var(--muted);font-size:12px}
+.slip.dak .lamaline{display:none}
+.addbar .lama{font-size:18px;font-family:var(--display)}
 .empty{padding:28px 16px;color:var(--muted);text-align:center}
 
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:16px 20px}
@@ -211,7 +217,7 @@ const api = ONLINE ? server : demo;
 let data = null;            // daftar sampel; null = belum dimuat
 let cart = read(localStorage, CART_KEY) || [];
 let auth = {token:null, email:null, role:null};   // role null = Viewer
-const ui = {tab:"simulasi", sel:null, q:"", kat:"", off:{}, qty:1, draft:null, dirty:false, staleAt:null, loadError:null, list:null};
+const ui = {tab:"simulasi", sel:null, q:"", kat:"", off:{}, qty:1, draft:null, dirty:false, staleAt:null, loadError:null, list:null, mulai:"", dak:false};
 
 const find = id => (data || []).find(s => s.id === id);
 const lineSum = m => (m.harga ?? 0) * (m.qty || 0);
@@ -306,6 +312,53 @@ function signOut(){
   render();
 }
 
+/* ---------- lama uji (SK Standar Pelayanan HK.02.02.62B.05.26.80 Tahun 2026, Layanan Pengujian) ---------- */
+/* Waktu di SK adalah paling lama. Kalau beberapa ketentuan berlaku sekaligus, dipakai yang terlama. */
+const LAMA = {napza:1, sedikit:5, banyak:10, gabungan:10, logam:10, mikro:7, mikroTMS:10, massal:30, dakKecil:10, dakBesar:30};
+const isNapza = s => /narkotika|napza/i.test(s.kategori);
+const isMikro = p => p.metode.some(m => /cemaran mikroba/i.test(m.metode));
+const isLogam = p => /logam|timbal|arsen|kadmium|merkuri/i.test(p.nama) || /\b(Pb|Cd|Hg|As)\b/.test(p.nama + " " + (p.ket || ""));
+const isFisik = p => /organoleptik|keseragaman bobot/i.test(p.nama);
+
+/* Lama uji satu sampel untuk parameter yang dipilih: hari kerja dan ketentuan yang menentukan. */
+function lamaSampel(s, ps){
+  if(!ps.length) return null;
+  if(isNapza(s)) return {hari:LAMA.napza, dasar:"Napza (ganja dan sabu)", tms:false};
+  const rules = [ps.length > 3 ? [LAMA.banyak, "lebih dari 3 parameter"] : [LAMA.sedikit, "1–3 parameter"]];
+  const mikro = ps.some(isMikro), logam = ps.some(isLogam), kimia = ps.some(p => !isMikro(p) && !isFisik(p));
+  if(mikro && kimia) rules.push([LAMA.gabungan, "kimia + mikrobiologi"]);
+  if(logam) rules.push([LAMA.logam, "logam berat"]);
+  if(mikro && !kimia) rules.push([LAMA.mikro, "mikrobiologi"]);
+  const [hari, dasar] = rules.reduce((a, b) => b[0] > a[0] ? b : a);
+  return {hari, dasar, tms: mikro && !kimia && hari < LAMA.mikroTMS};
+}
+
+const lamaTeks = r => !r ? "–" : r.hari + " hari kerja" + (r.tms ? ` (${LAMA.mikroTMS} bila TMS)` : "");
+
+/* Lama uji seluruh lembar. lines = [{s, ps, qty}]. Sampel dianggap dikerjakan bersamaan, jadi diambil yang terlama. */
+function lamaLembar(lines, dak){
+  if(!lines.length) return null;
+  const jumlah = lines.reduce((a, l) => a + l.qty, 0);
+  if(dak) return jumlah > 10 ? {hari:LAMA.dakBesar, dasar:"sampel DAK lebih dari 10", tms:false} : {hari:LAMA.dakKecil, dasar:"sampel DAK sampai 10", tms:false};
+  const tiap = lines.map(l => lamaSampel(l.s, l.ps));
+  let hasil = tiap.reduce((a, b) => b.hari > a.hari ? b : a);
+  hasil = {...hasil, tms: tiap.some(t => t.tms && t.hari === hasil.hari)};
+  const obatMakanan = lines.filter(l => !isNapza(l.s)).reduce((a, l) => a + l.qty, 0);
+  if(obatMakanan > 20) hasil = {hari:LAMA.massal, dasar:"lebih dari 20 sampel obat dan makanan", tms:false};
+  return hasil;
+}
+
+/* Libur nasional bertanggal tetap (bulan-tanggal). Libur keagamaan dan cuti bersama tidak dihitung. */
+const LIBUR = ["01-01", "05-01", "06-01", "08-17", "12-25"];
+const libur = d => d.getDay() % 6 === 0 || LIBUR.includes(d.toLocaleDateString("en-CA").slice(5));
+
+/* Tambah n hari kerja (Senin–Jumat di luar LIBUR). */
+function tambahHariKerja(mulai, n){
+  const d = new Date(mulai);
+  for(let sisa = n; sisa > 0;){ d.setDate(d.getDate() + 1); if(!libur(d)) sisa-- }
+  return d;
+}
+
 /* ---------- tampilan ---------- */
 function tabs(){ return !auth.role ? [] : auth.role === "super" ? ["simulasi","data","riwayat","pengguna"] : ["simulasi","data","riwayat"] }
 function renderHeader(){
@@ -365,29 +418,53 @@ function renderDetail(){
         <span class="methods">${p.metode.map(x => `<span><span>${x.qty > 1 ? x.qty + " × " : ""}${esc(x.metode)}</span>${x.harga == null ? '<span class="badge warn">tarif belum diisi</span>' : `<span class="num">${rp(lineSum(x))}</span>`}</span>`).join("")}</span></span>
       <span class="num">${rp(paramSum(p))}</span></label></div>`).join("")}
     <div class="addbar"><div>Biaya per sampel<br><span class="num big">${rp(sampleSum(s, ui.off))}</span></div>
+      <div>Lama uji, paling lama<br><span class="lama">${lamaTeks(lamaSampel(s, s.params.filter(p => !ui.off[p.id])))}</span></div>
       <label>Jumlah sampel<br><input type="number" id="qty" min="1" max="999" value="${ui.qty}"></label>
       <button class="btn" data-act="add" ${s.params.some(p => !ui.off[p.id]) ? "" : "disabled"}>Tambah ke simulasi →</button></div>`;
 }
 function renderSlip(){
   let total = 0, incomplete = false;
+  const dipilih = [];
   const lines = cart.map((c, i) => {
     const s = find(c.sid); if(!s) return "";
     const ps = s.params.filter(p => c.params.includes(p.id));
     if(!ps.length) return "";
     const one = ps.reduce((a,p) => a + paramSum(p), 0), sub = one * c.qty;
     total += sub; incomplete ||= ps.some(p => p.metode.some(m => m.harga == null));
+    dipilih.push({s, ps, qty:c.qty});
     return `<div class="line"><div class="r"><b>${esc(s.nama)}</b><span class="num">${rp(sub)}</span></div>
       ${s.catatan ? `<div style="font-size:12px">${esc(s.catatan)}</div>` : ""}
       <details><summary>${c.qty} sampel × ${rp(one)} · ${ps.length} parameter</summary>${ps.map(p => `<div>• ${esc(p.nama)} (${rp(paramSum(p))})</div>`).join("")}</details>
       <div class="printonly" style="font-size:12px">Parameter: ${ps.map(p => esc(p.nama)).join(", ")} · ${c.qty} sampel × ${rp(one)}</div>
+      <div class="lamaline" style="font-size:12px">Lama uji: ${lamaTeks(lamaSampel(s, ps))}</div>
       <div style="font-size:12px;white-space:pre-line">Syarat per sampel: ${esc(s.syarat || "belum dicantumkan")}</div>
       <div class="ctl"><input type="number" min="1" max="999" value="${c.qty}" data-cart="${i}" aria-label="Jumlah sampel"><button class="btn sm danger" data-act="rm" data-id="${i}">Hapus</button></div></div>`;
   }).join("");
   $("#slip").innerHTML = `<div class="top"><div class="printonly">Balai Besar POM di Jayapura · tarif PNBP</div><h2>Lembar estimasi</h2><div>${new Date().toLocaleDateString("id-ID",{day:"numeric",month:"long",year:"numeric"})}</div></div>
     ${lines || '<div class="empty">Belum ada sampel. Pilih parameter lalu tekan “Tambah ke simulasi”.</div>'}
     <div class="total"><span>Total estimasi</span><span class="num">${rp(total)}</span></div>
+    ${dipilih.length ? `<div class="waktu"><label class="noprint">Sampel diterima lab (setelah bayar)<br><input type="date" id="mulai" value="${esc(ui.mulai || hariIni())}"></label>
+      <label class="noprint"><input type="checkbox" id="dak" ${ui.dak ? "checked" : ""}> Sampel DAK</label><div id="hasilwaktu"></div></div>` : ""}
     <div class="pad" style="font-size:12px;color:var(--muted)">${incomplete ? '<p><span class="badge warn">Belum lengkap</span> Ada tarif yang belum diisi, total bisa lebih besar.</p>' : ""}Simulasi mandiri, bukan tagihan resmi. Biaya final ditetapkan laboratorium.
       <div class="noprint" style="display:flex;gap:8px;margin-top:10px"><button class="btn sm solid" data-act="print" ${lines ? "" : "disabled"}>Cetak / simpan PDF</button><button class="btn sm" data-act="clear" ${lines ? "" : "disabled"}>Kosongkan</button></div></div>`;
+  renderWaktu(dipilih);
+}
+const hariIni = () => new Date().toLocaleDateString("en-CA");
+let barisLembar = [];
+/* Hanya bagian hasil yang digambar ulang, supaya isian tanggal tidak kehilangan fokus. */
+function renderWaktu(lines = barisLembar){
+  barisLembar = lines;
+  $("#slip").classList.toggle("dak", ui.dak);
+  const el = $("#hasilwaktu"), r = lamaLembar(lines, ui.dak);
+  if(!el || !r) return;
+  const isian = ui.mulai && ui.mulai >= "2000" ? ui.mulai : hariIni();
+  const mulai = new Date(isian + "T00:00");
+  const tgl = d => d.toLocaleDateString("id-ID", {weekday:"long", day:"numeric", month:"long", year:"numeric"});
+  const selesai = tambahHariKerja(mulai, r.hari);
+  el.innerHTML = `<div>Lama pengujian, paling lama<br><span class="big">${r.hari} hari kerja</span><br><small>Ketentuan: ${esc(r.dasar)}${ui.dak ? "" : ". Semua sampel dianggap dikerjakan bersamaan."}</small></div>
+    <div><small>Sampel diterima ${tgl(mulai)}</small><br>Selesai diuji: <b>${tgl(selesai)}</b><br>Sertifikat / laporan: <b>${tgl(tambahHariKerja(selesai, 1))}</b> s.d. <b>${tgl(tambahHariKerja(selesai, 2))}</b></div>
+    ${r.tms ? `<div>Bila tidak memenuhi syarat (TMS): ${LAMA.mikroTMS} hari kerja, selesai diuji ${tgl(tambahHariKerja(mulai, LAMA.mikroTMS))}.</div>` : ""}
+    <small>Sabtu, Minggu, 1 Jan, 1 Mei, 1 Jun, 17 Agu, dan 25 Des dilewati; libur keagamaan dan cuti bersama belum dihitung. Sumber: SK Standar Pelayanan HK.02.02.62B.05.26.80 Tahun 2026.</small>`;
 }
 
 /* kelola data (Admin) */
@@ -547,6 +624,8 @@ document.addEventListener("input", e => {
 document.addEventListener("change", e => {
   const t = e.target;
   if(t.id === "kat"){ ui.kat = t.value; renderList() }
+  else if(t.id === "mulai"){ ui.mulai = t.value; renderWaktu() }
+  else if(t.id === "dak"){ ui.dak = t.checked; renderWaktu() }
   else if(t.dataset.param){
     const id = t.dataset.param;
     if(t.checked) delete ui.off[id]; else ui.off[id] = true;
