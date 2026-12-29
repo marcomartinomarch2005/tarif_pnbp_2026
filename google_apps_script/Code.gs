@@ -399,7 +399,7 @@ function bacaRiwayat_() {
 /* ---------- pemakaian halaman ---------- */
 
 /* Yang dicatat tidak memuat nama, email, atau alamat IP pengunjung. */
-var KEJADIAN_ = ['buka', 'hitung', 'cetak', 'galat'];
+var KEJADIAN_ = ['buka', 'hitung', 'cetak', 'wa', 'galat'];
 var BATAS_CATAT_PER_MENIT = 60;    // siapa pun bisa mengirim catatan, jadi jumlahnya dibatasi
 var BATAS_BARIS_AKSES = 50000;
 var SELISIH_WIT = 9 * 3600 * 1000; // Jayapura UTC+9, tanpa jam musim panas

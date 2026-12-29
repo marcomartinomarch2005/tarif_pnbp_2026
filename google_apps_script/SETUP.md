@@ -17,7 +17,7 @@ Tab `sampel`, `metode`, `pengguna`, `riwayat`, dan `tarif` dibuat otomatis. Jang
 Set zona waktu Sheet ke **(GMT+09:00) Jayapura** (**File → Settings → Time zone**) supaya jam di tab
 `riwayat` terbaca WIT.
 
-Tab `akses` dibuat otomatis untuk catatan pemakaian halaman (dibuka, sampel ditambahkan, cetak, galat). Isinya tanpa
+Tab `akses` dibuat otomatis untuk catatan pemakaian halaman (dibuka, sampel ditambahkan, cetak, klik kirim WA, galat). Isinya tanpa
 nama, email, atau alamat IP, dan ditampilkan di menu **Laporan**. Pencatatan dibatasi 60 per menit dan berhenti
 setelah 50.000 baris; hapus baris lama (jangan baris judul) kalau sudah mendekati batas itu.
 

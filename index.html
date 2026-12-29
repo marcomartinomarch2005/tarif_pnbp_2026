@@ -144,7 +144,7 @@ dialog::backdrop{background:#10231f99}
 
 @media print{
   .scroll{overflow:visible}
-  .angka{grid-template-columns:repeat(5,1fr)}
+  .angka{grid-template-columns:repeat(6,1fr)}
   .angka b{font-size:18px}
   .log td{font-size:11px}
   body{background:#fff}
@@ -478,7 +478,7 @@ function renderSlip(){
     ${dipilih.length ? `<div class="waktu"><label class="noprint">Sampel diterima lab (setelah bayar)<br><input type="date" id="mulai" value="${esc(ui.mulai || hariIni())}"></label>
       <label class="noprint"><input type="checkbox" id="dak" ${ui.dak ? "checked" : ""}> Sampel DAK</label><div id="hasilwaktu"></div></div>` : ""}
     <div class="pad" style="font-size:12px;color:var(--muted)">${incomplete ? '<p><span class="badge warn">Belum lengkap</span> Ada tarif yang belum diisi, total bisa lebih besar.</p>' : ""}Simulasi mandiri, bukan tagihan resmi. Biaya final ditetapkan laboratorium.<span class="noprint"> Pemakaian halaman dicatat tanpa nama, email, atau alamat IP.</span>
-      <div class="noprint" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px"><button class="btn wa" data-act="wa" ${lines ? "" : "disabled"}>Kirim ke WhatsApp ULPK</button><button class="btn sm solid" data-act="print" ${lines ? "" : "disabled"}>Cetak / simpan PDF</button><button class="btn sm" data-act="clear" ${lines ? "" : "disabled"}>Kosongkan</button></div></div>`;
+      <div class="noprint" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px"><button class="btn wa" data-act="wa" ${lines ? "" : "disabled"}>Kirim ke WA ULPK BBPOM di Jayapura</button><button class="btn sm solid" data-act="print" ${lines ? "" : "disabled"}>Cetak / simpan PDF</button><button class="btn sm" data-act="clear" ${lines ? "" : "disabled"}>Kosongkan</button></div></div>`;
   renderWaktu(dipilih);
 }
 const hariIni = () => new Date().toLocaleDateString("en-CA", {timeZone:ZONA});
@@ -645,7 +645,7 @@ addEventListener("scroll", e => { if(saran.input && e.target !== saran.el) posis
 addEventListener("resize", () => { if(saran.input) posisiSaran() });
 
 /* ---------- catatan pemakaian: tanpa nama, email, atau alamat IP ---------- */
-const NAMA_KEJADIAN = {buka:"Halaman dibuka", hitung:"Sampel ditambahkan", cetak:"Cetak / PDF", galat:"Galat"};
+const NAMA_KEJADIAN = {buka:"Halaman dibuka", hitung:"Sampel ditambahkan", cetak:"Cetak / PDF", wa:"Kirim ke WA", galat:"Galat"};
 function idKunjungan(){
   let id = read(sessionStorage, "tarif-kunjungan");
   if(!id){ id = Math.random().toString(36).slice(2, 12).padEnd(10, "0"); write(sessionStorage, "tarif-kunjungan", id) }
@@ -664,11 +664,11 @@ function catat(kejadian, info={}){
 }
 let jumlahGalat = 0;
 function catatGalat(pesan){ if(jumlahGalat++ < 5) catat("galat", {rincian:String(pesan).slice(0, 300)}) }
-function catatCetak(){
+function catatLembar(kejadian){
   const baris = cart.map(c => { const s = find(c.sid); return s && {s, qty:c.qty, sub:isiLembar(s, c.params).reduce((a,p) => a + paramSum(p), 0) * c.qty} }).filter(Boolean);
-  if(ui.tab === "simulasi" && baris.length) catat("cetak", {jumlah:baris.reduce((a,b) => a + b.qty, 0), total:baris.reduce((a,b) => a + b.sub, 0), rincian:baris.map(b => b.s.nama).join(", ")});
+  if(ui.tab === "simulasi" && baris.length) catat(kejadian, {jumlah:baris.reduce((a,b) => a + b.qty, 0), total:baris.reduce((a,b) => a + b.sub, 0), rincian:baris.map(b => b.s.nama).join(", ")});
 }
-addEventListener("beforeprint", catatCetak);
+addEventListener("beforeprint", () => catatLembar("cetak"));
 addEventListener("error", e => { if(e.filename?.startsWith(location.origin)) catatGalat(`${e.message} (baris ${e.lineno})`) });
 addEventListener("unhandledrejection", e => catatGalat(e.reason?.message || e.reason));
 
@@ -694,9 +694,9 @@ function rekap(rows){
   const kunjungan = unik(rows), berhitung = unik(jenis("hitung"));
   return {
     angka:[["Kunjungan", kunjungan], ["Kunjungan yang membuat simulasi", berhitung + (kunjungan ? ` (${Math.round(berhitung / kunjungan * 100)}%)` : "")],
-      ["Sampel ditambahkan ke lembar", jenis("hitung").length], ["Cetak / simpan PDF", jenis("cetak").length], ["Galat", jenis("galat").length]],
+      ["Sampel ditambahkan ke lembar", jenis("hitung").length], ["Cetak / simpan PDF", jenis("cetak").length], ["Klik kirim WA", jenis("wa").length], ["Galat", jenis("galat").length]],
     perangkat:kelompok(rows, r => r.perangkat || "?").map(([k, x]) => [k, unik(x)]),
-    harian:kelompok(rows, hari).sort((a,b) => a[0].localeCompare(b[0])).map(([t, x]) => [t, unik(x), ...["hitung","cetak","galat"].map(k => x.filter(r => r.kejadian === k).length)]),
+    harian:kelompok(rows, hari).sort((a,b) => a[0].localeCompare(b[0])).map(([t, x]) => [t, unik(x), ...["hitung","cetak","wa","galat"].map(k => x.filter(r => r.kejadian === k).length)]),
     sampel:kelompok(jenis("hitung"), r => r.sampel).map(([s, x]) => [s, x.length, x.reduce((a,r) => a + (r.jumlah || 0), 0)]).sort((a,b) => b[1] - a[1]),
     galat:jenis("galat").slice(-20).reverse().map(r => [new Date(r.waktu).toLocaleString("id-ID", {timeZone:ZONA}), r.perangkat + " · " + r.browser, r.rincian])
   };
@@ -712,7 +712,7 @@ function viewLaporan(){
       ${h.terpotong ? "<p>Catatan terlalu banyak: hanya 5000 terbaru yang dihitung. Persempit periodenya.</p>" : ""}
       <div class="angka">${k.angka.map(([n, v]) => `<div><b>${esc(v)}</b>${n}</div>`).join("")}</div>
       ${h.rows.length ? "" : "<p>Belum ada pemakaian yang tercatat pada periode ini.</p>"}
-      ${tabelLaporan("Per hari", ["Tanggal","Kunjungan","Sampel ditambahkan","Cetak","Galat"], k.harian)}
+      ${tabelLaporan("Per hari", ["Tanggal","Kunjungan","Sampel ditambahkan","Cetak","Klik WA","Galat"], k.harian)}
       ${tabelLaporan("Sampel paling sering dihitung", ["Sampel","Kali ditambahkan","Jumlah sampel"], k.sampel)}
       ${tabelLaporan("Perangkat", ["Perangkat","Kunjungan"], k.perangkat)}
       ${tabelLaporan("Galat terakhir", ["Waktu (WIT)","Perangkat","Pesan"], k.galat)}`;
@@ -802,7 +802,11 @@ const ACT = {
   rm(i){ cart.splice(+i, 1); saveCart(); renderSlip() },
   clear(){ ask("Kosongkan lembar estimasi?", () => { cart = []; saveCart(); renderSlip() }) },
   print(){ window.print() },
-  wa(){ if(barisLembar.length) window.open(`https://wa.me/${WA_ULPK}?text=${encodeURIComponent(pesanWA(barisLembar, ui.dak))}`, "_blank", "noopener") },
+  wa(){
+    if(!barisLembar.length) return;
+    window.open(`https://wa.me/${WA_ULPK}?text=${encodeURIComponent(pesanWA(barisLembar, ui.dak))}`, "_blank", "noopener");
+    catatLembar("wa");
+  },
   lapTampil(){
     if(!ui.periode.dari || !ui.periode.sampai || ui.periode.dari > ui.periode.sampai) return toast("Periode belum benar");
     loadLaporan();
