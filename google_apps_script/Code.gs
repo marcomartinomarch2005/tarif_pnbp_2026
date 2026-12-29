@@ -7,7 +7,7 @@
  *   GOOGLE_CLIENT_ID  OAuth Client ID (sama dengan yang ada di index.html)
  *
  * Akses:
- *   Viewer      tanpa login, hanya bisa membaca tarif (doGet)
+ *   Viewer      tanpa login: membaca tarif (doGet) dan mengirim catatan pemakaian (aksi "catat")
  *   Admin       login Google, mengubah sampel/parameter/tarif
  *   Super Admin Admin + kelola pengguna. Pemilik script selalu Super Admin.
  */
@@ -17,7 +17,8 @@ var SHEETS = {
   metode: ['sampel_id', 'param_id', 'parameter', 'keterangan', 'metode', 'satuan', 'harga'],
   pengguna: ['email', 'nama', 'peran', 'aktif'],
   riwayat: ['waktu', 'email', 'aksi', 'sampel', 'rincian'],
-  tarif: ['kode', 'nama', 'satuan', 'harga', 'kata_kunci']
+  tarif: ['kode', 'nama', 'satuan', 'harga', 'kata_kunci'],
+  akses: ['waktu', 'kejadian', 'kunjungan', 'perangkat', 'browser', 'sampel', 'jumlah', 'total', 'rincian']
 };
 var CACHE_KEY = 'data-publik-2';
 var CACHE_DETIK = 300;
@@ -44,6 +45,8 @@ function doGet() {
 function doPost(e) {
   try {
     var body = JSON.parse(e.postData.contents);
+    // Satu-satunya aksi tanpa login: menambah catatan pemakaian.
+    if (body.action === 'catat') return json_({ ok: true, data: withLock_(function () { return catatAkses_(body); }) });
     var email = verifyIdToken_(body.idToken);
     if (!email) throw galat_('auth', 'Sesi login habis atau tidak valid. Silakan masuk lagi.');
     var peran = roleOf_(email);
@@ -64,6 +67,7 @@ function doPost(e) {
 var AKSI_ = {
   me: { run: function (body, user) { return user; } },
   history: { run: function () { return bacaRiwayat_(); } },
+  laporan: { run: function (b) { return bacaAkses_(b.dari, b.sampai); } },
   saveSample: { tulis: true, run: function (b, u) { return simpanSampel_(b, u); } },
   deleteSample: { tulis: true, run: function (b, u) { return hapusSampel_(b, u); } },
   seed: { tulis: true, super: true, run: function (b, u) { return isiAwal_(b, u); } },
@@ -390,6 +394,53 @@ function bacaRiwayat_() {
       email: String(r.email), aksi: String(r.aksi), sampel: String(r.sampel), rincian: String(r.rincian)
     };
   });
+}
+
+/* ---------- pemakaian halaman ---------- */
+
+/* Yang dicatat tidak memuat nama, email, atau alamat IP pengunjung. */
+var KEJADIAN_ = ['buka', 'hitung', 'cetak', 'galat'];
+var BATAS_CATAT_PER_MENIT = 60;    // siapa pun bisa mengirim catatan, jadi jumlahnya dibatasi
+var BATAS_BARIS_AKSES = 50000;
+var SELISIH_WIT = 9 * 3600 * 1000; // Jayapura UTC+9, tanpa jam musim panas
+
+function catatAkses_(b) {
+  if (KEJADIAN_.indexOf(b.kejadian) < 0 || !/^[A-Za-z0-9]{6,20}$/.test(String(b.kunjungan))) {
+    throw galat_('invalid', 'Catatan tidak dikenal.');
+  }
+  var cache = CacheService.getScriptCache();
+  var kunci = 'akses-' + Math.floor(Date.now() / 60000);
+  var n = Number(cache.get(kunci) || 0);
+  var sh = sheet_('akses');
+  if (n >= BATAS_CATAT_PER_MENIT || sh.getLastRow() > BATAS_BARIS_AKSES) return { dicatat: false };
+  cache.put(kunci, String(n + 1), 120);
+
+  var pendek = function (v, maks) { return sel_(String(v === null || v === undefined ? '' : v).slice(0, maks)); };
+  var bulat = function (v) { var x = Math.round(Number(v)); return v !== undefined && x >= 0 && x <= 1e11 ? x : ''; };
+  sh.appendRow([
+    new Date(), sel_(b.kejadian), sel_(String(b.kunjungan)), pendek(b.perangkat, 20), pendek(b.browser, 20),
+    pendek(b.sampel, 300), bulat(b.jumlah), bulat(b.total), pendek(b.rincian, 500)
+  ]);
+  return { dicatat: true };
+}
+
+/** Catatan pada periode tertentu (tanggal Jayapura, format yyyy-mm-dd). Paling banyak 5000 baris terbaru. */
+function bacaAkses_(dari, sampai) {
+  var pola = /^\d{4}-\d{2}-\d{2}$/;
+  if (!pola.test(dari) || !pola.test(sampai)) throw galat_('invalid', 'Periode tidak valid.');
+  var rows = [];
+  readRows_('akses').forEach(function (r) {
+    var waktu = r.waktu instanceof Date ? r.waktu : new Date(r.waktu);
+    if (isNaN(waktu.getTime())) return;
+    var hari = new Date(waktu.getTime() + SELISIH_WIT).toISOString().slice(0, 10);
+    if (hari < dari || hari > sampai) return;
+    rows.push({
+      waktu: waktu.toISOString(), kejadian: String(r.kejadian), kunjungan: String(r.kunjungan),
+      perangkat: String(r.perangkat), browser: String(r.browser), sampel: String(r.sampel),
+      jumlah: angka_(r.jumlah), total: angka_(r.total), rincian: String(r.rincian)
+    });
+  });
+  return { rows: rows.slice(-5000), terpotong: rows.length > 5000 };
 }
 
 /* ---------- pengguna ---------- */

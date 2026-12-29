@@ -133,7 +133,18 @@ dialog::backdrop{background:#10231f99}
   td.s{display:none}td.q{width:60px}td.h{width:105px}
   .log{min-width:560px}
 }
+.periode{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-bottom:14px}
+.periode input{display:block;background:#fff;border:1px solid var(--line);border-radius:3px;padding:6px 8px}
+.angka{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:18px}
+.angka div{border:1px solid var(--line);border-left:5px solid var(--teal);border-radius:3px;padding:10px 12px;background:#fff;font-size:12px;color:var(--muted)}
+.angka b{display:block;font:600 26px var(--display);color:var(--ink)}
+.laporan h3{margin:18px 0 4px;font-size:14px}
+
 @media print{
+  .scroll{overflow:visible}
+  .angka{grid-template-columns:repeat(5,1fr)}
+  .angka b{font-size:18px}
+  .log td{font-size:11px}
   body{background:#fff}
   header,.banner,.catalog,.detail,.line .ctl,.line details,.noprint,#toast{display:none!important}
   main{display:block;padding:0}
@@ -164,12 +175,14 @@ const SEED = [{"id": "s4", "nama": "Ganja", "kategori": "Narkotika", "catatan": 
 
 const ONLINE = Boolean(API_URL && CLIENT_ID);
 const ROLE_NAMES = {admin:"Admin", super:"Super Admin"};
-const TABS = {simulasi:"Simulasi biaya", data:"Kelola data", riwayat:"Riwayat", pengguna:"Pengguna"};
+const TABS = {simulasi:"Simulasi biaya", data:"Kelola data", riwayat:"Riwayat", laporan:"Laporan", pengguna:"Pengguna"};
 const CART_KEY = "tarif-lembar-v1", CACHE_KEY = "tarif-cache-v1", DEMO_KEY = "tarif-contoh-v1", TOKEN_KEY = "tarif-token";
 
 const $ = s => document.querySelector(s);
 const clone = o => JSON.parse(JSON.stringify(o));
 const esc = v => String(v??"").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+/* Jam dan "hari ini" selalu menurut Jayapura (WIT), apa pun zona waktu perangkat. */
+const ZONA = "Asia/Jayapura";
 const rp = n => "Rp" + Math.round(n).toLocaleString("id-ID");
 const uid = () => "x" + Date.now().toString(36) + Math.random().toString(36).slice(2,6);
 function read(store, key){ try{ return JSON.parse(store.getItem(key)) }catch(e){ return null } }
@@ -201,6 +214,10 @@ const demo = {
     const log = (aksi, sampel) => d.history.unshift({waktu:new Date().toISOString(), email:auth.email, aksi, sampel, rincian:"(mode contoh)"});
     if(action === "me") return {email:auth.email, role:auth.role};
     if(action === "history") return d.history.slice(0,100);
+    if(action === "laporan"){
+      const rows = (d.akses || []).filter(r => { const h = new Date(r.waktu).toLocaleDateString("en-CA", {timeZone:ZONA}); return h >= p.dari && h <= p.sampai });
+      return {rows, terpotong:false};
+    }
     if(action === "users") return d.users;
     if(action === "saveSample"){
       const s = {...p.sample, versi:Date.now()}, i = d.samples.findIndex(x => x.id === s.id);
@@ -226,7 +243,7 @@ let data = null;            // daftar sampel; null = belum dimuat
 let tarif = [];             // daftar tarif Keputusan dari tab "tarif", untuk saran isian pengelola
 let cart = read(localStorage, CART_KEY) || [];
 let auth = {token:null, email:null, role:null};   // role null = Viewer
-const ui = {tab:"simulasi", sel:null, q:"", kat:"", off:{}, qty:1, draft:null, dirty:false, staleAt:null, loadError:null, list:null, mulai:"", dak:false};
+const ui = {tab:"simulasi", sel:null, q:"", kat:"", off:{}, qty:1, draft:null, dirty:false, staleAt:null, loadError:null, list:null, mulai:"", dak:false, periode:null, galatLaporan:""};
 
 const find = id => (data || []).find(s => s.id === id);
 const lineSum = m => (m.harga ?? 0) * (m.qty || 0);
@@ -373,7 +390,7 @@ function tambahHariKerja(mulai, n){
 }
 
 /* ---------- tampilan ---------- */
-function tabs(){ return !auth.role ? [] : auth.role === "super" ? ["simulasi","data","riwayat","pengguna"] : ["simulasi","data","riwayat"] }
+function tabs(){ return !auth.role ? [] : auth.role === "super" ? ["simulasi","data","riwayat","laporan","pengguna"] : ["simulasi","data","riwayat","laporan"] }
 function renderHeader(){
   $("#header").innerHTML = `<div><h1>Simulasi Biaya Pengujian</h1><small>Balai Besar POM di Jayapura · tarif PNBP</small></div>
     <nav>${tabs().map(t => `<button data-act="tab" data-id="${t}" class="${ui.tab === t ? "on" : ""}">${TABS[t]}</button>`).join("")}</nav>
@@ -382,7 +399,7 @@ function renderHeader(){
 function renderBanner(){
   const parts = [];
   if(!ONLINE) parts.push("<b>Mode contoh.</b> Belum tersambung ke server; perubahan hanya tersimpan di browser ini.");
-  if(ONLINE && ui.loadError && data) parts.push(`<b>Menampilkan tarif tersimpan${ui.staleAt ? " per " + new Date(ui.staleAt).toLocaleString("id-ID") : ""}.</b> ${esc(ui.loadError)} Tarif mungkin sudah berubah. <button class="btn sm" data-act="retry">Coba lagi</button>`);
+  if(ONLINE && ui.loadError && data) parts.push(`<b>Menampilkan tarif tersimpan${ui.staleAt ? " per " + new Date(ui.staleAt).toLocaleString("id-ID", {timeZone:ZONA}) + " WIT" : ""}.</b> ${esc(ui.loadError)} Tarif mungkin sudah berubah. <button class="btn sm" data-act="retry">Coba lagi</button>`);
   $("#banner").innerHTML = parts.map(p => `<div class="banner">${p}</div>`).join("");
 }
 function render(){
@@ -394,7 +411,7 @@ function render(){
     m.innerHTML = `<section class="panel empty">${ui.loadError ? `${esc(ui.loadError)}<br><br><button class="btn solid" data-act="retry">Coba lagi</button>` : "Memuat daftar tarif…"}</section>`;
     return;
   }
-  ({simulasi:viewSim, data:viewData, riwayat:viewHistory, pengguna:viewUsers})[ui.tab]();
+  ({simulasi:viewSim, data:viewData, riwayat:viewHistory, laporan:viewLaporan, pengguna:viewUsers})[ui.tab]();
 }
 
 function catalog(isAdmin){
@@ -453,16 +470,16 @@ function renderSlip(){
       <div style="font-size:12px;white-space:pre-line">Syarat per sampel: ${esc(s.syarat || "belum dicantumkan")}</div>
       <div class="ctl"><input type="number" min="1" max="999" value="${c.qty}" data-cart="${i}" aria-label="Jumlah sampel"><button class="btn sm danger" data-act="rm" data-id="${i}">Hapus</button></div></div>`;
   }).join("");
-  $("#slip").innerHTML = `<div class="top"><div class="printonly">Balai Besar POM di Jayapura · tarif PNBP</div><h2>Lembar estimasi</h2><div>${new Date().toLocaleDateString("id-ID",{day:"numeric",month:"long",year:"numeric"})}</div></div>
+  $("#slip").innerHTML = `<div class="top"><div class="printonly">Balai Besar POM di Jayapura · tarif PNBP</div><h2>Lembar estimasi</h2><div>${new Date().toLocaleDateString("id-ID",{timeZone:ZONA,day:"numeric",month:"long",year:"numeric"})}</div></div>
     ${lines || '<div class="empty">Belum ada sampel. Pilih parameter lalu tekan “Tambah ke simulasi”.</div>'}
     <div class="total"><span>Total estimasi</span><span class="num">${rp(total)}</span></div>
     ${dipilih.length ? `<div class="waktu"><label class="noprint">Sampel diterima lab (setelah bayar)<br><input type="date" id="mulai" value="${esc(ui.mulai || hariIni())}"></label>
       <label class="noprint"><input type="checkbox" id="dak" ${ui.dak ? "checked" : ""}> Sampel DAK</label><div id="hasilwaktu"></div></div>` : ""}
-    <div class="pad" style="font-size:12px;color:var(--muted)">${incomplete ? '<p><span class="badge warn">Belum lengkap</span> Ada tarif yang belum diisi, total bisa lebih besar.</p>' : ""}Simulasi mandiri, bukan tagihan resmi. Biaya final ditetapkan laboratorium.
+    <div class="pad" style="font-size:12px;color:var(--muted)">${incomplete ? '<p><span class="badge warn">Belum lengkap</span> Ada tarif yang belum diisi, total bisa lebih besar.</p>' : ""}Simulasi mandiri, bukan tagihan resmi. Biaya final ditetapkan laboratorium.<span class="noprint"> Pemakaian halaman dicatat tanpa nama, email, atau alamat IP.</span>
       <div class="noprint" style="display:flex;gap:8px;margin-top:10px"><button class="btn sm solid" data-act="print" ${lines ? "" : "disabled"}>Cetak / simpan PDF</button><button class="btn sm" data-act="clear" ${lines ? "" : "disabled"}>Kosongkan</button></div></div>`;
   renderWaktu(dipilih);
 }
-const hariIni = () => new Date().toLocaleDateString("en-CA");
+const hariIni = () => new Date().toLocaleDateString("en-CA", {timeZone:ZONA});
 let barisLembar = [];
 /* Hanya bagian hasil yang digambar ulang, supaya isian tanggal tidak kehilangan fokus. */
 function renderWaktu(lines = barisLembar){
@@ -607,6 +624,101 @@ document.addEventListener("keydown", e => {
 addEventListener("scroll", e => { if(saran.input && e.target !== saran.el) posisiSaran() }, true);
 addEventListener("resize", () => { if(saran.input) posisiSaran() });
 
+/* ---------- catatan pemakaian: tanpa nama, email, atau alamat IP ---------- */
+const NAMA_KEJADIAN = {buka:"Halaman dibuka", hitung:"Sampel ditambahkan", cetak:"Cetak / PDF", galat:"Galat"};
+function idKunjungan(){
+  let id = read(sessionStorage, "tarif-kunjungan");
+  if(!id){ id = Math.random().toString(36).slice(2, 12).padEnd(10, "0"); write(sessionStorage, "tarif-kunjungan", id) }
+  return id;
+}
+function catat(kejadian, info={}){
+  const ua = navigator.userAgent;
+  /* Pengelola, peramban otomatis, dan salinan uji di komputer tidak dihitung. */
+  if(auth.role || read(sessionStorage, TOKEN_KEY) || navigator.webdriver || /Headless/.test(ua)) return;
+  if(ONLINE && location.protocol !== "https:") return;
+  const isi = {kejadian, kunjungan:idKunjungan(), ...info,
+    perangkat:/iPad|Tablet/i.test(ua) ? "Tablet" : /Mobi|Android/i.test(ua) ? "HP" : "Komputer",
+    browser:/Edg/.test(ua) ? "Edge" : /Firefox|FxiOS/.test(ua) ? "Firefox" : /Chrome|CriOS/.test(ua) ? "Chrome" : /Safari/.test(ua) ? "Safari" : "Lainnya"};
+  if(ONLINE) fetch(API_URL, {method:"POST", keepalive:true, body:JSON.stringify({...isi, action:"catat"})}).catch(() => {});
+  else { const d = demo.store(); (d.akses ||= []).push({...isi, waktu:new Date().toISOString()}); write(localStorage, DEMO_KEY, d) }
+}
+let jumlahGalat = 0;
+function catatGalat(pesan){ if(jumlahGalat++ < 5) catat("galat", {rincian:String(pesan).slice(0, 300)}) }
+function catatCetak(){
+  const baris = cart.map(c => { const s = find(c.sid); return s && {s, qty:c.qty, sub:isiLembar(s, c.params).reduce((a,p) => a + paramSum(p), 0) * c.qty} }).filter(Boolean);
+  if(ui.tab === "simulasi" && baris.length) catat("cetak", {jumlah:baris.reduce((a,b) => a + b.qty, 0), total:baris.reduce((a,b) => a + b.sub, 0), rincian:baris.map(b => b.s.nama).join(", ")});
+}
+addEventListener("beforeprint", catatCetak);
+addEventListener("error", e => { if(e.filename?.startsWith(location.origin)) catatGalat(`${e.message} (baris ${e.lineno})`) });
+addEventListener("unhandledrejection", e => catatGalat(e.reason?.message || e.reason));
+
+/* ---------- laporan pemakaian ---------- */
+async function loadLaporan(){
+  ui.periode ||= {dari:hariIni().slice(0, 8) + "01", sampai:hariIni()};
+  const periode = {...ui.periode};
+  ui.list = null; ui.galatLaporan = ""; render();
+  await run(async () => {
+    try{
+      const hasil = await api.call("laporan", periode);
+      if(ui.tab === "laporan"){ ui.list = {...hasil, periode}; render() }
+    }catch(e){
+      if(e.code !== "invalid") throw e;
+      ui.galatLaporan = e.message; render();
+    }
+  });
+}
+function rekap(rows){
+  const jenis = k => rows.filter(r => r.kejadian === k), unik = x => new Set(x.map(r => r.kunjungan)).size;
+  const kelompok = (x, kunci) => { const m = new Map(); x.forEach(r => { const k = kunci(r); if(!m.has(k)) m.set(k, []); m.get(k).push(r) }); return [...m] };
+  const hari = r => new Date(r.waktu).toLocaleDateString("en-CA", {timeZone:ZONA});
+  const kunjungan = unik(rows), berhitung = unik(jenis("hitung"));
+  return {
+    angka:[["Kunjungan", kunjungan], ["Kunjungan yang membuat simulasi", berhitung + (kunjungan ? ` (${Math.round(berhitung / kunjungan * 100)}%)` : "")],
+      ["Sampel ditambahkan ke lembar", jenis("hitung").length], ["Cetak / simpan PDF", jenis("cetak").length], ["Galat", jenis("galat").length]],
+    perangkat:kelompok(rows, r => r.perangkat || "?").map(([k, x]) => [k, unik(x)]),
+    harian:kelompok(rows, hari).sort((a,b) => a[0].localeCompare(b[0])).map(([t, x]) => [t, unik(x), ...["hitung","cetak","galat"].map(k => x.filter(r => r.kejadian === k).length)]),
+    sampel:kelompok(jenis("hitung"), r => r.sampel).map(([s, x]) => [s, x.length, x.reduce((a,r) => a + (r.jumlah || 0), 0)]).sort((a,b) => b[1] - a[1]),
+    galat:jenis("galat").slice(-20).reverse().map(r => [new Date(r.waktu).toLocaleString("id-ID", {timeZone:ZONA}), r.perangkat + " · " + r.browser, r.rincian])
+  };
+}
+const tabelLaporan = (judul, kepala, baris) => !baris.length ? "" : `<h3>${judul}</h3><div class="scroll"><table class="log"><thead><tr>${kepala.map(k => `<th>${k}</th>`).join("")}</tr></thead>
+  <tbody>${baris.map(b => `<tr>${b.map(v => `<td>${esc(v)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+function viewLaporan(){
+  const h = ui.list, per = ui.periode || {dari:"", sampai:""};
+  let isi = ui.galatLaporan ? `<p>${esc(ui.galatLaporan)} Kalau Apps Script belum di-deploy ulang, lakukan itu dulu.</p>` : "<p>Memuat…</p>";
+  if(h){
+    const k = rekap(h.rows), tgl = s => new Date(s + "T00:00").toLocaleDateString("id-ID", {day:"numeric", month:"long", year:"numeric"});
+    isi = `<p><b>Periode ${tgl(h.periode.dari)} s.d. ${tgl(h.periode.sampai)}</b><span class="printonly">Balai Besar POM di Jayapura · dicetak ${new Date().toLocaleString("id-ID", {timeZone:ZONA})} WIT</span></p>
+      ${h.terpotong ? "<p>Catatan terlalu banyak: hanya 5000 terbaru yang dihitung. Persempit periodenya.</p>" : ""}
+      <div class="angka">${k.angka.map(([n, v]) => `<div><b>${esc(v)}</b>${n}</div>`).join("")}</div>
+      ${h.rows.length ? "" : "<p>Belum ada pemakaian yang tercatat pada periode ini.</p>"}
+      ${tabelLaporan("Per hari", ["Tanggal","Kunjungan","Sampel ditambahkan","Cetak","Galat"], k.harian)}
+      ${tabelLaporan("Sampel paling sering dihitung", ["Sampel","Kali ditambahkan","Jumlah sampel"], k.sampel)}
+      ${tabelLaporan("Perangkat", ["Perangkat","Kunjungan"], k.perangkat)}
+      ${tabelLaporan("Galat terakhir", ["Waktu (WIT)","Perangkat","Pesan"], k.galat)}`;
+  }
+  listView("Laporan pemakaian", "Tanpa nama, email, atau alamat IP. Pengelola yang sedang masuk tidak dihitung. Waktu Jayapura (WIT).",
+    `<div class="laporan"><div class="periode noprint">
+      <label>Dari<input type="date" data-periode="dari" value="${per.dari}"></label><label>Sampai<input type="date" data-periode="sampai" value="${per.sampai}"></label>
+      <button class="btn solid" data-act="lapTampil">Tampilkan</button>
+      <button class="btn" data-act="lapCsv" ${h?.rows.length ? "" : "disabled"}>Unduh CSV</button>
+      <button class="btn" data-act="lapCetak" ${h ? "" : "disabled"}>Cetak / simpan PDF</button></div>${isi}</div>`);
+}
+function unduhCsv(){
+  const {rows, periode} = ui.list, k = rekap(rows);
+  /* Isi catatan bisa dikirim siapa saja: awalan ' mencegah Excel menjalankannya sebagai rumus. */
+  const sel = v => { let s = String(v ?? ""); if(/^[=+\-@\t\r]/.test(s)) s = "'" + s; return `"${s.replace(/"/g, '""')}"` };
+  const baris = [["Laporan pemakaian simulasi biaya pengujian - BBPOM di Jayapura"], ["Periode", periode.dari, periode.sampai], [],
+    ["Ringkasan"], ...k.angka, [], ["Sampel paling sering dihitung"], ["Sampel","Kali ditambahkan","Jumlah sampel"], ...k.sampel, [],
+    ["Rincian catatan"], ["Waktu (WIT)","Kejadian","Kunjungan","Perangkat","Browser","Sampel","Jumlah sampel","Total (Rp)","Rincian"],
+    ...rows.map(r => [new Date(r.waktu).toLocaleString("sv-SE", {timeZone:ZONA}), NAMA_KEJADIAN[r.kejadian] || r.kejadian, r.kunjungan, r.perangkat, r.browser, r.sampel, r.jumlah, r.total, r.rincian])];
+  /* UTF-16 berpemisah tab: Excel membagi kolomnya dengan benar apa pun pengaturan regional komputernya. */
+  const teks = "\ufeff" + baris.map(b => b.map(sel).join("\t")).join("\r\n");
+  const url = URL.createObjectURL(new Blob([Uint16Array.from({length:teks.length}, (_, i) => teks.charCodeAt(i))], {type:"text/csv;charset=utf-16le"}));
+  Object.assign(document.createElement("a"), {href:url, download:`laporan-pemakaian_${periode.dari}_sd_${periode.sampai}.csv`}).click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 /* riwayat dan pengguna */
 function listView(title, note, body){
   $("#main").className = "one";
@@ -617,9 +729,9 @@ async function loadList(tab, action){
   await run(async () => { const rows = await api.call(action); if(ui.tab === tab){ ui.list = rows; render() } });
 }
 function viewHistory(){
-  listView("Riwayat perubahan", "100 perubahan terakhir, terbaru di atas.", !ui.list ? "Memuat…" : !ui.list.length ? "Belum ada perubahan." :
-    `<div class="scroll"><table class="log"><thead><tr><th>Waktu</th><th>Oleh</th><th>Aksi</th><th>Sampel</th><th>Rincian</th></tr></thead><tbody>${ui.list.map(r =>
-      `<tr><td>${esc(new Date(r.waktu).toLocaleString("id-ID"))}</td><td>${esc(r.email)}</td><td>${esc(r.aksi)}</td><td>${esc(r.sampel)}</td><td>${esc(r.rincian)}</td></tr>`).join("")}</tbody></table></div>`);
+  listView("Riwayat perubahan", "100 perubahan terakhir, terbaru di atas. Waktu Jayapura (WIT).", !ui.list ? "Memuat…" : !ui.list.length ? "Belum ada perubahan." :
+    `<div class="scroll"><table class="log"><thead><tr><th>Waktu (WIT)</th><th>Oleh</th><th>Aksi</th><th>Sampel</th><th>Rincian</th></tr></thead><tbody>${ui.list.map(r =>
+      `<tr><td>${esc(new Date(r.waktu).toLocaleString("id-ID", {timeZone:ZONA}))}</td><td>${esc(r.email)}</td><td>${esc(r.aksi)}</td><td>${esc(r.sampel)}</td><td>${esc(r.rincian)}</td></tr>`).join("")}</tbody></table></div>`);
 }
 function viewUsers(){
   listView("Pengguna & level akses", "Viewer tidak perlu didaftarkan. Daftar ini hanya untuk pengelola.", !ui.list ? "Memuat…" :
@@ -651,7 +763,7 @@ const ACT = {
   demoLogin(role){ if(ONLINE) return; auth = {token:"contoh", email:role + "@contoh.id", role}; $("#masuk").close(); ui.dirty ? renderHeader() : render() },
   logout(){ guard(signOut) },
   retry(){ if(!data){ ui.loadError = null; render() } refresh() },
-  tab(id){ guard(() => { ui.tab = id; ui.list = null; if(id === "riwayat") loadList(id, "history"); else if(id === "pengguna") loadList(id, "users"); else render() }) },
+  tab(id){ guard(() => { ui.tab = id; ui.list = null; if(id === "laporan") loadLaporan(); else if(id === "riwayat") loadList(id, "history"); else if(id === "pengguna") loadList(id, "users"); else render() }) },
   select(id){
     if(ui.tab === "data") return guard(() => { ui.sel = id; viewData() });
     ui.sel = id; ui.off = {}; ui.qty = 1; renderList(); renderDetail();
@@ -664,10 +776,18 @@ const ACT = {
     const same = cart.find(c => c.sid === s.id && isiLembar(s, c.params).map(p => p.id).join() === params.join());
     if(same) same.qty = Math.min(999, same.qty + ui.qty); else cart.push({sid:s.id, params, qty:ui.qty});
     saveCart(); renderSlip(); toast(s.nama + " ditambahkan ke lembar estimasi");
+    const diuji = s.params.filter(p => params.includes(p.id));
+    catat("hitung", {sampel:s.nama + (s.catatan ? ` (${s.catatan})` : ""), jumlah:ui.qty, total:diuji.reduce((a,p) => a + paramSum(p), 0) * ui.qty, rincian:diuji.map(p => p.nama).join(", ")});
   },
   rm(i){ cart.splice(+i, 1); saveCart(); renderSlip() },
   clear(){ ask("Kosongkan lembar estimasi?", () => { cart = []; saveCart(); renderSlip() }) },
   print(){ window.print() },
+  lapTampil(){
+    if(!ui.periode.dari || !ui.periode.sampai || ui.periode.dari > ui.periode.sampai) return toast("Periode belum benar");
+    loadLaporan();
+  },
+  lapCsv(){ unduhCsv() },
+  lapCetak(){ window.print() },
   newSample(){ guard(newSample) },
   addParam(){ ui.draft.params.push({id:uid(), nama:"", ket:"", metode:[{metode:"", qty:1, harga:null}]}); ui.dirty = true; renderEditor() },
   delParam(i){ ui.draft.params.splice(+i, 1); ui.dirty = true; renderEditor() },
@@ -721,6 +841,7 @@ document.addEventListener("input", e => {
 document.addEventListener("change", e => {
   const t = e.target;
   if(t.id === "kat"){ ui.kat = t.value; renderList() }
+  else if(t.dataset.periode && ui.periode) ui.periode[t.dataset.periode] = t.value;
   else if(t.id === "mulai"){ ui.mulai = t.value; renderWaktu() }
   else if(t.id === "dak"){ ui.dak = t.checked; renderWaktu() }
   else if(t.dataset.param){
@@ -747,6 +868,8 @@ async function start(){
   render();
   const token = ONLINE && read(sessionStorage, TOKEN_KEY);
   await Promise.all([refresh(), token ? signIn(token).then(() => ui.dirty ? renderHeader() : render()).catch(() => sessionStorage.removeItem(TOKEN_KEY)) : null]);
+  if(!read(sessionStorage, "tarif-dibuka")){ write(sessionStorage, "tarif-dibuka", 1); catat("buka") }
+  if(ui.loadError) catatGalat("Data gagal dimuat: " + ui.loadError);
 }
 start();
 </script>
