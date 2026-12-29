@@ -465,7 +465,7 @@ function renderWaktu(lines = barisLembar){
   const mulai = new Date(isian + "T00:00");
   const tgl = d => d.toLocaleDateString("id-ID", {weekday:"long", day:"numeric", month:"long", year:"numeric"});
   const selesai = tambahHariKerja(mulai, r.hari);
-  el.innerHTML = `<div>Lama pengujian, paling lama<br><span class="big">${r.hari} hari kerja</span><br><small>Ketentuan: ${esc(r.dasar)}${ui.dak ? "" : ". Semua sampel dianggap dikerjakan bersamaan."}</small></div>
+  el.innerHTML = `<div>Perkiraan lama pengujian, paling lama<br><span class="big">${r.hari} hari kerja</span><br><small>Ketentuan: ${esc(r.dasar)}${ui.dak ? "" : ". Semua sampel dianggap dikerjakan bersamaan."}</small></div>
     <div><small>Sampel diterima ${tgl(mulai)}</small><br>Selesai diuji: <b>${tgl(selesai)}</b><br>Sertifikat / laporan: <b>${tgl(tambahHariKerja(selesai, 1))}</b> s.d. <b>${tgl(tambahHariKerja(selesai, 2))}</b></div>
     ${r.tms ? `<div>Bila tidak memenuhi syarat (TMS): ${LAMA.mikroTMS} hari kerja, selesai diuji ${tgl(tambahHariKerja(mulai, LAMA.mikroTMS))}.</div>` : ""}
     <small>Sabtu, Minggu, 1 Jan, 1 Mei, 1 Jun, 17 Agu, dan 25 Des dilewati; libur keagamaan dan cuti bersama belum dihitung. Sumber: SK Standar Pelayanan HK.02.02.62B.05.26.80 Tahun 2026.</small>`;
